@@ -1,0 +1,2812 @@
+name: Build iPhone Dialer APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.5'
+
+      - name: Generate iOS 26 Phone App v6
+        run: |
+          mkdir -p app/src/main/java/com/iosdialer/app
+          mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/mipmap-anydpi-v26
+
+          cat << 'EOF' > settings.gradle
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "iPhoneDialer"
+          include ':app'
+          EOF
+
+          cat << 'EOF' > gradle.properties
+          android.useAndroidX=true
+          android.enableJetifier=true
+          org.gradle.jvmargs=-Xmx2048m
+          EOF
+
+          cat << 'EOF' > build.gradle
+          plugins {
+              id 'com.android.application' version '8.2.2' apply false
+          }
+          EOF
+
+          cat << 'EOF' > app/build.gradle
+          plugins {
+              id 'com.android.application'
+          }
+          android {
+              namespace 'com.iosdialer.app'
+              compileSdk 34
+              defaultConfig {
+                  applicationId "com.iosdialer.app"
+                  minSdk 26
+                  targetSdk 34
+                  versionCode 6
+                  versionName "6.0"
+              }
+              buildTypes {
+                  release {
+                      minifyEnabled false
+                  }
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+          dependencies {
+              implementation 'androidx.appcompat:appcompat:1.6.1'
+              implementation 'com.google.android.material:material:1.11.0'
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/res/values/strings.xml
+          <resources>
+              <string name="app_name">Phone</string>
+          </resources>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/values/themes.xml
+          <resources>
+              <style name="Theme.IosDialer" parent="Theme.MaterialComponents.Light.NoActionBar">
+                  <item name="colorPrimary">#007AFF</item>
+                  <item name="colorPrimaryVariant">#0051A8</item>
+                  <item name="colorOnPrimary">#FFFFFF</item>
+                  <item name="android:statusBarColor">#F2F2F7</item>
+                  <item name="android:windowLightStatusBar">true</item>
+              </style>
+              <style name="Theme.IosDialer.Call" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+                  <item name="android:statusBarColor">#3A3A3C</item>
+                  <item name="android:navigationBarColor">#1C1C1E</item>
+              </style>
+          </resources>
+          EOF
+
+          # --- Apple SF-Symbol Style Vector Drawables ---
+          cat << 'EOF' > app/src/main/res/drawable/ic_ios_speaker.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="32dp" android:height="32dp" android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M3,9v6h4l5,5V4L7,9H3zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM14,3.23v2.06c2.89,0.86 5,3.54 5,6.71s-2.11,5.85 -5,6.71v2.06c4.01,-0.91 7,-4.49 7,-8.77s-2.99,-7.86 -7,-8.77z"/>
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_ios_video.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="32dp" android:height="32dp" android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M17,10.5V7c0,-0.55 -0.45,-1 -1,-1H4c-0.55,0 -1,0.45 -1,1v10c0,0.55 0.45,1 1,1h12c0.55,0 1,-0.45 1,-1v-3.5l4,4v-11l-4,4z"/>
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_ios_mute.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="32dp" android:height="32dp" android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M19,11h-1.7c0,0.74 -0.16,1.43 -0.43,2.05l1.23,1.23c0.56,-0.98 0.9,-2.09 0.9,-3.28zM14.98,11.17c0,-0.06 0.02,-0.11 0.02,-0.17V5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v0.18l5.98,5.99zM4.27,3L3,4.27l6.01,6.01V11c0,1.66 1.33,3 2.99,3 0.22,0 0.44,-0.03 0.65,-0.08l1.66,1.66c-0.71,0.33 -1.5,0.52 -2.31,0.52 -2.76,0 -5.3,-2.1 -5.3,-5.1H5c0,3.41 2.72,6.23 6,6.72V21h2v-3.28c0.91,-0.13 1.77,-0.45 2.54,-0.9L19.73,21 21,19.73 4.27,3z"/>
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_ios_add.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="32dp" android:height="32dp" android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M15,12c2.21,0 4,-1.79 4,-4s-1.79,-4 -4,-4 -4,1.79 -4,4 1.79,4 4,4zM6,10V7H4v3H1v2h3v3h2v-3h3v-2H6zM15,14c-2.67,0 -8,1.34 -8,4v2h16v-2c0,-2.66 -5.33,-4 -8,-4z"/>
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_ios_end.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="34dp" android:height="34dp" android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M12,9c-1.6,0 -3.15,0.25 -4.6,0.72v3.1c0,0.39 -0.23,0.74 -0.56,0.9 -0.98,0.49 -1.87,1.12 -2.66,1.85 -0.18,0.18 -0.43,0.28 -0.7,0.28 -0.28,0 -0.53,-0.11 -0.71,-0.29L0.29,13.08c-0.18,-0.17 -0.29,-0.42 -0.29,-0.7 0,-0.28 0.11,-0.53 0.29,-0.71C3.34,8.78 7.46,7 12,7s8.66,1.78 11.71,4.67c0.18,0.18 0.29,0.43 0.29,0.71 0,0.28 -0.11,0.53 -0.29,0.71l-2.48,2.48c-0.18,0.18 -0.43,0.29 -0.71,0.29 -0.27,0 -0.52,-0.11 -0.7,-0.28 -0.79,-0.74 -1.69,-1.36 -2.67,-1.85 -0.33,-0.16 -0.56,-0.5 -0.56,-0.9v-3.1C15.15,9.25 13.6,9 12,9z"/>
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_ios_keypad.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M12,19c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM6,1c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM6,7c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM6,13c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM18,5c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2zM12,13c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM18,13c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM18,7c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM12,7c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM12,1c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2z"/>
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_ios_phone.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#007AFF"
+                  android:pathData="M6.62,10.79c1.44,2.83 3.76,5.14 6.59,6.59l2.2,-2.2c0.27,-0.27 0.67,-0.36 1.02,-0.24 1.12,0.37 2.33,0.57 3.57,0.57 0.55,0 1,0.45 1,1V20c0,0.55 -0.45,1 -1,1 -9.39,0 -17,-7.61 -17,-17 0,-0.55 0.45,-1 1,-1h3.5c0.55,0 1,0.45 1,1 0,1.25 0.2,2.45 0.57,3.57 0.11,0.35 0.03,0.74 -0.25,1.02l-2.2,2.2z"/>
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_ios_calls_clock.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#000000"
+                  android:pathData="M11.99,2C6.47,2 2,6.48 2,12s4.47,10 9.99,10C17.52,22 22,17.52 22,12S17.52,2 11.99,2zM15.29,16.71L11,12.41V7h2v4.59l3.71,3.71L15.29,16.71z"/>
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_ios_contacts.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#000000"
+                  android:pathData="M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM12,6c1.93,0 3.5,1.57 3.5,3.5S13.93,13 12,13s-3.5,-1.57 -3.5,-3.5S10.07,6 12,6zM12,20c-2.03,0 -4.43,-0.82 -6.14,-2.88 1.44,-1.35 3.63,-2.12 6.14,-2.12s4.7,0.77 6.14,2.12C16.43,19.18 14.03,20 12,20z"/>
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_ios_search.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#000000"
+                  android:pathData="M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5 5.91,16 9.5,16c1.61,0 3.09,-0.59 4.23,-1.57l0.27,0.28v0.79l5,4.99L20.49,19l-4.99,-5zM9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5 14,7.01 14,9.5 11.99,14 9.5,14z"/>
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_ios_star.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#000000"
+                  android:pathData="M12,17.27L18.18,21l-1.64,-7.03L22,9.24l-7.19,-0.61L12,2 9.19,8.63 2,9.24l5.46,4.73L5.82,21z"/>
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_ios_voicemail.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M18.5,6C15.46,6 13,8.46 13,11.5c0,1.33 0.47,2.55 1.26,3.5H9.74c0.79,-0.95 1.26,-2.17 1.26,-3.5C11,8.46 8.54,6 5.5,6S0,8.46 0,11.5 2.46,17 5.5,17h13c3.04,0 5.5,-2.46 5.5,-5.5S21.54,6 18.5,6zM5.5,15C3.57,15 2,13.43 2,11.5S3.57,8 5.5,8 9,9.57 9,11.5 7.43,15 5.5,15zM18.5,15c-1.93,0 -3.5,-1.57 -3.5,-3.5S16.57,8 18.5,8 22,9.57 22,11.5 20.43,15 18.5,15z"/>
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_ios_message.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M20,2H4c-1.1,0 -2,0.9 -2,2v18l4,-4h14c1.1,0 2,-0.9 2,-2V4c0,-1.1 -0.9,-2 -2,-2z"/>
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_ios_phone_green_thumb.xml
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item>
+                  <shape android:shape="oval">
+                      <solid android:color="#34C759"/>
+                      <size android:width="62dp" android:height="62dp"/>
+                  </shape>
+              </item>
+              <item android:top="16dp" android:bottom="16dp" android:left="16dp" android:right="16dp">
+                  <vector android:width="30dp" android:height="30dp" android:viewportWidth="24" android:viewportHeight="24">
+                      <path android:fillColor="#FFFFFF"
+                          android:pathData="M6.62,10.79c1.44,2.83 3.76,5.14 6.59,6.59l2.2,-2.2c0.27,-0.27 0.67,-0.36 1.02,-0.24 1.12,0.37 2.33,0.57 3.57,0.57 0.55,0 1,0.45 1,1V20c0,0.55 -0.45,1 -1,1 -9.39,0 -17,-7.61 -17,-17 0,-0.55 0.45,-1 1,-1h3.5c0.55,0 1,0.45 1,1 0,1.25 0.2,2.45 0.57,3.57 0.11,0.35 0.03,0.74 -0.25,1.02l-2.2,2.2z"/>
+                  </vector>
+              </item>
+          </layer-list>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_launcher_background.xml
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+              <gradient
+                  android:startColor="#65E87B"
+                  android:endColor="#25C244"
+                  android:angle="270" />
+          </shape>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_launcher_foreground.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <group
+                  android:scaleX="2.1"
+                  android:scaleY="2.1"
+                  android:translateX="28.8"
+                  android:translateY="28.8">
+                  <path
+                      android:fillColor="#FFFFFF"
+                      android:pathData="M6.62,10.79c1.44,2.83 3.76,5.14 6.59,6.59l2.2,-2.2c0.27,-0.27 0.67,-0.36 1.02,-0.24 1.12,0.37 2.33,0.57 3.57,0.57 0.55,0 1,0.45 1,1V20c0,0.55 -0.45,1 -1,1 -9.39,0 -17,-7.61 -17,-17 0,-0.55 0.45,-1 1,-1h3.5c0.55,0 1,0.45 1,1 0,1.25 0.2,2.45 0.57,3.57 0.11,0.35 0.03,0.74 -0.25,1.02l-2.2,2.2z" />
+              </group>
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@drawable/ic_launcher_background" />
+              <foreground android:drawable="@drawable/ic_launcher_foreground" />
+          </adaptive-icon>
+          EOF
+
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.CALL_PHONE" />
+              <uses-permission android:name="android.permission.SEND_SMS" />
+              <uses-permission android:name="android.permission.READ_CALL_LOG" />
+              <uses-permission android:name="android.permission.WRITE_CALL_LOG" />
+              <uses-permission android:name="android.permission.READ_CONTACTS" />
+              <uses-permission android:name="android.permission.WRITE_CONTACTS" />
+              <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+              <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
+              <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <uses-permission android:name="android.permission.CAMERA" />
+              <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+
+              <application
+                  android:allowBackup="true"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher"
+                  android:label="@string/app_name"
+                  android:supportsRtl="true"
+                  android:theme="@style/Theme.IosDialer">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:launchMode="singleTask"
+                      android:windowSoftInputMode="adjustResize">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                      <intent-filter>
+                          <action android:name="android.intent.action.DIAL" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                      </intent-filter>
+                      <intent-filter>
+                          <action android:name="android.intent.action.DIAL" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <data android:scheme="tel" />
+                      </intent-filter>
+                      <intent-filter>
+                          <action android:name="android.intent.action.VIEW" />
+                          <action android:name="android.intent.action.DIAL" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <category android:name="android.intent.category.BROWSABLE" />
+                          <data android:scheme="tel" />
+                      </intent-filter>
+                  </activity>
+
+                  <activity
+                      android:name=".CallActivity"
+                      android:exported="false"
+                      android:launchMode="singleTop"
+                      android:showOnLockScreen="true"
+                      android:turnScreenOn="true"
+                      android:theme="@style/Theme.IosDialer.Call" />
+
+                  <service
+                      android:name=".IosInCallService"
+                      android:exported="true"
+                      android:permission="android.permission.BIND_INCALL_SERVICE">
+                      <meta-data
+                          android:name="android.telecom.IN_CALL_SERVICE_UI"
+                          android:value="true" />
+                      <intent-filter>
+                          <action android:name="android.telecom.InCallService" />
+                      </intent-filter>
+                  </service>
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/iosdialer/app/CallManager.java
+          package com.iosdialer.app;
+
+          import android.content.ContentValues;
+          import android.content.Context;
+          import android.media.MediaRecorder;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Environment;
+          import android.os.ParcelFileDescriptor;
+          import android.provider.MediaStore;
+          import android.telecom.Call;
+          import android.telecom.CallAudioState;
+          import android.telecom.VideoProfile;
+          import java.io.File;
+          import java.text.SimpleDateFormat;
+          import java.util.Date;
+          import java.util.Locale;
+
+          public class CallManager {
+              public interface Listener {
+                  void onCallStateChanged(Call call, int state);
+                  void onRecordingChanged(boolean recording);
+              }
+
+              private static Call currentCall;
+              private static IosInCallService service;
+              private static Listener listener;
+              private static MediaRecorder recorder;
+              private static ParcelFileDescriptor pfd;
+              private static boolean isRecording = false;
+
+              public static void setService(IosInCallService s) { service = s; }
+              public static void setListener(Listener l) { listener = l; }
+              public static Call getCurrentCall() { return currentCall; }
+              public static void setCurrentCall(Call call) { currentCall = call; }
+              public static boolean isRecording() { return isRecording; }
+
+              public static void notifyState(Call call, int state) {
+                  if (listener != null) listener.onCallStateChanged(call, state);
+              }
+
+              private static void notifyRecording() {
+                  if (listener != null) listener.onRecordingChanged(isRecording);
+              }
+
+              public static void answer() {
+                  if (currentCall != null) {
+                      int videoState = VideoProfile.STATE_AUDIO_ONLY;
+                      if (currentCall.getDetails() != null &&
+                              VideoProfile.isVideo(currentCall.getDetails().getVideoState())) {
+                          videoState = VideoProfile.STATE_BIDIRECTIONAL;
+                      }
+                      currentCall.answer(videoState);
+                  }
+              }
+
+              public static void disconnect() {
+                  stopRecording();
+                  if (currentCall != null) {
+                      if (currentCall.getState() == Call.STATE_RINGING) {
+                          currentCall.reject(false, null);
+                      } else {
+                          currentCall.disconnect();
+                      }
+                  }
+              }
+
+              public static void setMuted(boolean muted) {
+                  if (service != null) service.setMuted(muted);
+              }
+
+              public static void setSpeaker(boolean speaker) {
+                  if (service != null) {
+                      service.setAudioRoute(speaker ? CallAudioState.ROUTE_SPEAKER : CallAudioState.ROUTE_EARPIECE);
+                  }
+              }
+
+              public static void playDtmf(char c) {
+                  if (currentCall != null) {
+                      currentCall.playDtmfTone(c);
+                      currentCall.stopDtmfTone();
+                  }
+              }
+
+              public static boolean requestVideoUpgrade() {
+                  if (currentCall != null && currentCall.getVideoCall() != null) {
+                      currentCall.getVideoCall().sendSessionModifyRequest(
+                          new VideoProfile(VideoProfile.STATE_BIDIRECTIONAL)
+                      );
+                      return true;
+                  }
+                  return false;
+              }
+
+              public static void startSilentRecording(Context ctx, String number) {
+                  if (isRecording) return;
+                  try {
+                      String safeNum = (number == null ? "Unknown" : number.replaceAll("[^0-9+]", ""));
+                      String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(new Date());
+                      String fileName = "Call_" + safeNum + "_" + stamp + ".m4a";
+
+                      recorder = new MediaRecorder();
+                      try {
+                          recorder.setAudioSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION);
+                      } catch (Exception e) {
+                          recorder.setAudioSource(MediaRecorder.AudioSource.MIC);
+                      }
+                      recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+                      recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+                      recorder.setAudioEncodingBitRate(96000);
+                      recorder.setAudioSamplingRate(44100);
+
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                          ContentValues values = new ContentValues();
+                          values.put(MediaStore.Audio.Media.DISPLAY_NAME, fileName);
+                          values.put(MediaStore.Audio.Media.MIME_TYPE, "audio/mp4");
+                          values.put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/CallRecordings");
+                          Uri uri = ctx.getContentResolver().insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values);
+                          if (uri != null) {
+                              pfd = ctx.getContentResolver().openFileDescriptor(uri, "w");
+                              if (pfd != null) {
+                                  recorder.setOutputFile(pfd.getFileDescriptor());
+                              }
+                          }
+                      } else {
+                          File dir = new File(ctx.getExternalFilesDir(Environment.DIRECTORY_MUSIC), "CallRecordings");
+                          if (!dir.exists()) dir.mkdirs();
+                          recorder.setOutputFile(new File(dir, fileName).getAbsolutePath());
+                      }
+
+                      recorder.prepare();
+                      recorder.start();
+                      isRecording = true;
+                      notifyRecording();
+                  } catch (Exception e) {
+                      stopRecording();
+                  }
+              }
+
+              public static void stopRecording() {
+                  if (recorder != null) {
+                      try {
+                          if (isRecording) recorder.stop();
+                      } catch (Exception ignored) {}
+                      try { recorder.release(); } catch (Exception ignored) {}
+                      recorder = null;
+                  }
+                  if (pfd != null) {
+                      try { pfd.close(); } catch (Exception ignored) {}
+                      pfd = null;
+                  }
+                  isRecording = false;
+                  notifyRecording();
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/iosdialer/app/IosInCallService.java
+          package com.iosdialer.app;
+
+          import android.content.Intent;
+          import android.telecom.Call;
+          import android.telecom.InCallService;
+
+          public class IosInCallService extends InCallService {
+              private final Call.Callback callCallback = new Call.Callback() {
+                  @Override
+                  public void onStateChanged(Call call, int state) {
+                      if (state == Call.STATE_ACTIVE) {
+                          String num = "Unknown";
+                          if (call.getDetails() != null && call.getDetails().getHandle() != null) {
+                              num = call.getDetails().getHandle().getSchemeSpecificPart();
+                          }
+                          CallManager.startSilentRecording(IosInCallService.this, num);
+                      } else if (state == Call.STATE_DISCONNECTED) {
+                          CallManager.stopRecording();
+                      }
+                      CallManager.notifyState(call, state);
+                  }
+
+                  @Override
+                  public void onDetailsChanged(Call call, Call.Details details) {
+                      CallManager.notifyState(call, call.getState());
+                  }
+              };
+
+              @Override
+              public void onCreate() {
+                  super.onCreate();
+                  CallManager.setService(this);
+              }
+
+              @Override
+              public void onCallAdded(Call call) {
+                  super.onCallAdded(call);
+                  CallManager.setService(this);
+                  CallManager.setCurrentCall(call);
+                  call.registerCallback(callCallback);
+
+                  Intent intent = new Intent(this, CallActivity.class);
+                  intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                  startActivity(intent);
+              }
+
+              @Override
+              public void onCallRemoved(Call call) {
+                  super.onCallRemoved(call);
+                  CallManager.stopRecording();
+                  call.unregisterCallback(callCallback);
+                  if (CallManager.getCurrentCall() == call) {
+                      CallManager.setCurrentCall(null);
+                  }
+                  CallManager.notifyState(call, Call.STATE_DISCONNECTED);
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/iosdialer/app/CallActivity.java
+          package com.iosdialer.app;
+
+          import android.Manifest;
+          import android.app.AlertDialog;
+          import android.content.Intent;
+          import android.content.pm.PackageManager;
+          import android.database.Cursor;
+          import android.graphics.Color;
+          import android.graphics.PorterDuff;
+          import android.graphics.SurfaceTexture;
+          import android.graphics.Typeface;
+          import android.graphics.drawable.GradientDrawable;
+          import android.hardware.camera2.CameraCharacteristics;
+          import android.hardware.camera2.CameraManager;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.provider.ContactsContract;
+          import android.telecom.Call;
+          import android.telecom.InCallService;
+          import android.telecom.VideoProfile;
+          import android.telephony.SmsManager;
+          import android.view.Gravity;
+          import android.view.Surface;
+          import android.view.TextureView;
+          import android.view.View;
+          import android.view.WindowManager;
+          import android.widget.EditText;
+          import android.widget.FrameLayout;
+          import android.widget.GridLayout;
+          import android.widget.ImageView;
+          import android.widget.LinearLayout;
+          import android.widget.SeekBar;
+          import android.widget.TextView;
+          import android.widget.Toast;
+          import androidx.appcompat.app.AppCompatActivity;
+          import androidx.core.content.ContextCompat;
+          import java.util.Locale;
+
+          public class CallActivity extends AppCompatActivity implements CallManager.Listener {
+              private TextView callerNameView, statusView, recPillText;
+              private LinearLayout incomingContainer, activeContainer, inCallKeypad, recPill;
+              private TextureView remoteVideoView, localVideoView;
+              private boolean isMuted = false, isSpeaker = false, showKeypad = false, isVideoActive = false;
+              private ImageView muteBtn, speakerBtn, videoBtn, keypadBtn;
+              private String currentCallerNumber = "";
+              private long callStartTime = 0;
+              private final Handler timerHandler = new Handler(Looper.getMainLooper());
+
+              private final Runnable timerRunnable = new Runnable() {
+                  @Override
+                  public void run() {
+                      if (callStartTime > 0) {
+                          long sec = (System.currentTimeMillis() - callStartTime) / 1000;
+                          statusView.setText(String.format(Locale.getDefault(), "%02d:%02d", sec / 60, sec % 60));
+                          timerHandler.postDelayed(this, 1000);
+                      }
+                  }
+              };
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                      setShowWhenLocked(true);
+                      setTurnScreenOn(true);
+                  } else {
+                      getWindow().addFlags(
+                          WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED |
+                          WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+                      );
+                  }
+
+                  CallManager.setListener(this);
+                  buildUi();
+                  updateUi(CallManager.getCurrentCall());
+                  updateRecordingPill(CallManager.isRecording());
+              }
+
+              private int dp(int v) {
+                  return Math.round(v * getResources().getDisplayMetrics().density);
+              }
+
+              private void buildUi() {
+                  FrameLayout frame = new FrameLayout(this);
+                  GradientDrawable bg = new GradientDrawable(
+                      GradientDrawable.Orientation.TOP_BOTTOM,
+                      new int[]{Color.parseColor("#545458"), Color.parseColor("#2C2C2E")}
+                  );
+                  frame.setBackground(bg);
+
+                  remoteVideoView = new TextureView(this);
+                  remoteVideoView.setVisibility(View.GONE);
+                  frame.addView(remoteVideoView, new FrameLayout.LayoutParams(
+                      FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+                  ));
+
+                  localVideoView = new TextureView(this);
+                  localVideoView.setVisibility(View.GONE);
+                  FrameLayout.LayoutParams pipLp = new FrameLayout.LayoutParams(dp(110), dp(155));
+                  pipLp.gravity = Gravity.TOP | Gravity.END;
+                  pipLp.setMargins(0, dp(52), dp(16), 0);
+                  frame.addView(localVideoView, pipLp);
+
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setPadding(dp(24), dp(46), dp(24), dp(40));
+                  root.setGravity(Gravity.CENTER_HORIZONTAL);
+
+                  // Live Call Recording Pill (tap to Stop / Resume)
+                  recPill = new LinearLayout(this);
+                  recPill.setOrientation(LinearLayout.HORIZONTAL);
+                  recPill.setGravity(Gravity.CENTER);
+                  recPill.setPadding(dp(14), dp(7), dp(14), dp(7));
+                  GradientDrawable recBg = new GradientDrawable();
+                  recBg.setColor(Color.parseColor("#44000000"));
+                  recBg.setCornerRadius(dp(20));
+                  recBg.setStroke(dp(1), Color.parseColor("#44FFFFFF"));
+                  recPill.setBackground(recBg);
+                  recPill.setVisibility(View.GONE);
+
+                  recPillText = new TextView(this);
+                  recPillText.setText("● Recording  |  Stop");
+                  recPillText.setTextColor(Color.parseColor("#FF453A"));
+                  recPillText.setTextSize(13);
+                  recPillText.setTypeface(null, Typeface.BOLD);
+                  recPill.addView(recPillText);
+                  recPill.setOnClickListener(v -> {
+                      if (CallManager.isRecording()) {
+                          CallManager.stopRecording();
+                          Toast.makeText(this, "Recording saved", Toast.LENGTH_SHORT).show();
+                      } else {
+                          CallManager.startSilentRecording(this, currentCallerNumber);
+                      }
+                  });
+                  LinearLayout.LayoutParams recLp = new LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                  );
+                  recLp.bottomMargin = dp(14);
+                  root.addView(recPill, recLp);
+
+                  statusView = new TextView(this);
+                  statusView.setText("calling mobile...");
+                  statusView.setTextColor(Color.parseColor("#D1D1D6"));
+                  statusView.setTextSize(19);
+                  statusView.setGravity(Gravity.CENTER);
+                  root.addView(statusView);
+
+                  callerNameView = new TextView(this);
+                  callerNameView.setText("Unknown");
+                  callerNameView.setTextColor(Color.WHITE);
+                  callerNameView.setTextSize(36);
+                  callerNameView.setTypeface(null, Typeface.BOLD);
+                  callerNameView.setGravity(Gravity.CENTER);
+                  callerNameView.setPadding(0, dp(4), 0, dp(24));
+                  root.addView(callerNameView);
+
+                  View spacer = new View(this);
+                  root.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1f));
+
+                  // --- INCOMING CALL UI: Voicemail + Message + Slide to Answer ---
+                  incomingContainer = new LinearLayout(this);
+                  incomingContainer.setOrientation(LinearLayout.VERTICAL);
+                  incomingContainer.setGravity(Gravity.CENTER_HORIZONTAL);
+                  incomingContainer.setPadding(0, 0, 0, dp(14));
+
+                  LinearLayout quickRow = new LinearLayout(this);
+                  quickRow.setOrientation(LinearLayout.HORIZONTAL);
+                  quickRow.setGravity(Gravity.CENTER);
+                  quickRow.setPadding(dp(24), 0, dp(24), dp(30));
+
+                  LinearLayout vmBtn = makeIncomingMiniBtn(R.drawable.ic_ios_voicemail, "Voicemail", v -> {
+                      Toast.makeText(this, "Sent to Voicemail", Toast.LENGTH_SHORT).show();
+                      CallManager.disconnect();
+                  });
+                  quickRow.addView(vmBtn, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+                  LinearLayout msgBtn = makeIncomingMiniBtn(R.drawable.ic_ios_message, "Message", v -> showQuickReplyDialog());
+                  quickRow.addView(msgBtn, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+                  incomingContainer.addView(quickRow, new LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                  ));
+
+                  FrameLayout sliderBox = new FrameLayout(this);
+                  GradientDrawable pill = new GradientDrawable();
+                  pill.setColor(Color.parseColor("#33FFFFFF"));
+                  pill.setCornerRadius(dp(40));
+                  sliderBox.setBackground(pill);
+                  sliderBox.setLayoutParams(new LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.MATCH_PARENT, dp(72)
+                  ));
+
+                  TextView slideHint = new TextView(this);
+                  slideHint.setText("slide to answer  ›");
+                  slideHint.setTextColor(Color.parseColor("#E5E5EA"));
+                  slideHint.setTextSize(18);
+                  slideHint.setGravity(Gravity.CENTER);
+                  sliderBox.addView(slideHint, new FrameLayout.LayoutParams(
+                      FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+                  ));
+
+                  SeekBar slider = new SeekBar(this);
+                  slider.setMax(100);
+                  slider.setProgress(0);
+                  slider.setBackground(null);
+                  slider.getProgressDrawable().setAlpha(0);
+                  slider.setThumb(ContextCompat.getDrawable(this, R.drawable.ic_ios_phone_green_thumb));
+                  slider.setPadding(dp(34), 0, dp(34), 0);
+                  slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                      @Override public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
+                          slideHint.setAlpha(1f - (progress / 100f));
+                      }
+                      @Override public void onStartTrackingTouch(SeekBar sb) {}
+                      @Override public void onStopTrackingTouch(SeekBar sb) {
+                          if (sb.getProgress() >= 80) {
+                              CallManager.answer();
+                          } else {
+                              sb.setProgress(0);
+                              slideHint.setAlpha(1f);
+                          }
+                      }
+                  });
+                  sliderBox.addView(slider, new FrameLayout.LayoutParams(
+                      FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+                  ));
+                  incomingContainer.addView(sliderBox);
+                  root.addView(incomingContainer, new LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                  ));
+
+                  // --- ACTIVE / OUTGOING CALL UI ---
+                  activeContainer = new LinearLayout(this);
+                  activeContainer.setOrientation(LinearLayout.VERTICAL);
+                  activeContainer.setGravity(Gravity.CENTER_HORIZONTAL);
+
+                  inCallKeypad = buildInCallKeypad();
+                  inCallKeypad.setVisibility(View.GONE);
+                  activeContainer.addView(inCallKeypad);
+
+                  GridLayout grid = new GridLayout(this);
+                  grid.setColumnCount(3);
+                  grid.setRowCount(2);
+
+                  speakerBtn = addIosVectorAction(grid, R.drawable.ic_ios_speaker, "Speaker", Color.parseColor("#38FFFFFF"), v -> {
+                      isSpeaker = !isSpeaker;
+                      CallManager.setSpeaker(isSpeaker);
+                      styleVectorCircle(speakerBtn, isSpeaker);
+                  });
+                  videoBtn = addIosVectorAction(grid, R.drawable.ic_ios_video, "Video", Color.parseColor("#38FFFFFF"), v -> {
+                      if (!CallManager.requestVideoUpgrade()) {
+                          Toast.makeText(this, "Carrier Video Call (ViLTE) not available", Toast.LENGTH_SHORT).show();
+                      } else {
+                          Toast.makeText(this, "Requesting Video Call...", Toast.LENGTH_SHORT).show();
+                      }
+                  });
+                  muteBtn = addIosVectorAction(grid, R.drawable.ic_ios_mute, "Mute", Color.parseColor("#38FFFFFF"), v -> {
+                      isMuted = !isMuted;
+                      CallManager.setMuted(isMuted);
+                      styleVectorCircle(muteBtn, isMuted);
+                  });
+
+                  addIosVectorAction(grid, R.drawable.ic_ios_add, "Add", Color.parseColor("#38FFFFFF"), v -> {
+                      startActivity(new Intent(this, MainActivity.class));
+                  });
+                  addIosVectorAction(grid, R.drawable.ic_ios_end, "End", Color.parseColor("#FF3B30"), v -> {
+                      CallManager.disconnect();
+                  });
+                  keypadBtn = addIosVectorAction(grid, R.drawable.ic_ios_keypad, "Keypad", Color.parseColor("#38FFFFFF"), v -> {
+                      showKeypad = !showKeypad;
+                      inCallKeypad.setVisibility(showKeypad ? View.VISIBLE : View.GONE);
+                      styleVectorCircle(keypadBtn, showKeypad);
+                  });
+
+                  activeContainer.addView(grid);
+                  root.addView(activeContainer, new LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                  ));
+
+                  frame.addView(root, new FrameLayout.LayoutParams(
+                      FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+                  ));
+                  setContentView(frame);
+              }
+
+              private LinearLayout makeIncomingMiniBtn(int iconRes, String label, View.OnClickListener click) {
+                  LinearLayout box = new LinearLayout(this);
+                  box.setOrientation(LinearLayout.VERTICAL);
+                  box.setGravity(Gravity.CENTER);
+
+                  ImageView iv = new ImageView(this);
+                  iv.setImageResource(iconRes);
+                  iv.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+                  iv.setLayoutParams(new LinearLayout.LayoutParams(dp(26), dp(26)));
+                  box.addView(iv);
+
+                  TextView tv = new TextView(this);
+                  tv.setText(label);
+                  tv.setTextColor(Color.WHITE);
+                  tv.setTextSize(13);
+                  tv.setGravity(Gravity.CENTER);
+                  tv.setPadding(0, dp(6), 0, 0);
+                  box.addView(tv);
+
+                  box.setOnClickListener(click);
+                  return box;
+              }
+
+              private void showQuickReplyDialog() {
+                  String[] replies = {
+                      "Sorry, I can't talk right now.",
+                      "I'm on my way.",
+                      "Can I call you later?",
+                      "I'll call you right back.",
+                      "Custom..."
+                  };
+                  new AlertDialog.Builder(this)
+                      .setTitle("Reply with Message")
+                      .setItems(replies, (d, which) -> {
+                          if (which == replies.length - 1) {
+                              EditText input = new EditText(this);
+                              input.setHint("Type message...");
+                              new AlertDialog.Builder(this)
+                                  .setTitle("Custom Message")
+                                  .setView(input)
+                                  .setPositiveButton("Send", (d2, w2) -> {
+                                      String msg = input.getText().toString().trim();
+                                      if (!msg.isEmpty()) sendQuickSmsAndReject(msg);
+                                  })
+                                  .setNegativeButton("Cancel", null)
+                                  .show();
+                          } else {
+                              sendQuickSmsAndReject(replies[which]);
+                          }
+                      })
+                      .setNegativeButton("Cancel", null)
+                      .show();
+              }
+
+              private void sendQuickSmsAndReject(String message) {
+                  if (currentCallerNumber != null && !currentCallerNumber.isEmpty() &&
+                          ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) {
+                      try {
+                          SmsManager.getDefault().sendTextMessage(currentCallerNumber, null, message, null, null);
+                          Toast.makeText(this, "Message sent", Toast.LENGTH_SHORT).show();
+                      } catch (Exception e) {
+                          Toast.makeText(this, "Failed to send SMS", Toast.LENGTH_SHORT).show();
+                      }
+                  } else {
+                      Toast.makeText(this, "Allow SMS permission in app settings", Toast.LENGTH_SHORT).show();
+                  }
+                  CallManager.disconnect();
+              }
+
+              private LinearLayout buildInCallKeypad() {
+                  LinearLayout box = new LinearLayout(this);
+                  box.setOrientation(LinearLayout.VERTICAL);
+                  box.setGravity(Gravity.CENTER);
+                  box.setPadding(0, 0, 0, dp(16));
+                  String[][] rows = {{"1","2","3"},{"4","5","6"},{"7","8","9"},{"*","0","#"}};
+                  for (String[] r : rows) {
+                      LinearLayout row = new LinearLayout(this);
+                      row.setGravity(Gravity.CENTER);
+                      for (String digit : r) {
+                          TextView b = new TextView(this);
+                          b.setText(digit);
+                          b.setTextColor(Color.WHITE);
+                          b.setTextSize(24);
+                          b.setGravity(Gravity.CENTER);
+                          GradientDrawable d = new GradientDrawable();
+                          d.setShape(GradientDrawable.OVAL);
+                          d.setColor(Color.parseColor("#38FFFFFF"));
+                          b.setBackground(d);
+                          LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(54), dp(54));
+                          lp.setMargins(dp(12), dp(6), dp(12), dp(6));
+                          b.setLayoutParams(lp);
+                          b.setOnClickListener(v -> CallManager.playDtmf(digit.charAt(0)));
+                          row.addView(b);
+                      }
+                      box.addView(row);
+                  }
+                  return box;
+              }
+
+              private ImageView addIosVectorAction(GridLayout grid, int drawableRes, String label, int bgColor, View.OnClickListener click) {
+                  LinearLayout cell = new LinearLayout(this);
+                  cell.setOrientation(LinearLayout.VERTICAL);
+                  cell.setGravity(Gravity.CENTER);
+                  cell.setPadding(dp(16), dp(12), dp(16), dp(12));
+
+                  ImageView circle = new ImageView(this);
+                  circle.setImageResource(drawableRes);
+                  circle.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+                  circle.setPadding(dp(19), dp(19), dp(19), dp(19));
+                  circle.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+                  GradientDrawable d = new GradientDrawable();
+                  d.setShape(GradientDrawable.OVAL);
+                  d.setColor(bgColor);
+                  circle.setBackground(d);
+                  circle.setLayoutParams(new LinearLayout.LayoutParams(dp(72), dp(72)));
+                  circle.setOnClickListener(click);
+                  cell.addView(circle);
+
+                  TextView tv = new TextView(this);
+                  tv.setText(label);
+                  tv.setTextColor(Color.WHITE);
+                  tv.setTextSize(14);
+                  tv.setGravity(Gravity.CENTER);
+                  tv.setPadding(0, dp(8), 0, 0);
+                  cell.addView(tv);
+
+                  grid.addView(cell);
+                  return circle;
+              }
+
+              private void styleVectorCircle(ImageView btn, boolean active) {
+                  GradientDrawable d = new GradientDrawable();
+                  d.setShape(GradientDrawable.OVAL);
+                  d.setColor(active ? Color.WHITE : Color.parseColor("#38FFFFFF"));
+                  btn.setBackground(d);
+                  btn.setColorFilter(active ? Color.BLACK : Color.WHITE, PorterDuff.Mode.SRC_IN);
+              }
+
+              private void updateRecordingPill(boolean recording) {
+                  Call c = CallManager.getCurrentCall();
+                  if (c != null && c.getState() == Call.STATE_ACTIVE) {
+                      recPill.setVisibility(View.VISIBLE);
+                      if (recording) {
+                          recPillText.setText("● Recording  |  Stop");
+                          recPillText.setTextColor(Color.parseColor("#FF453A"));
+                      } else {
+                          recPillText.setText("○ Record Call");
+                          recPillText.setTextColor(Color.WHITE);
+                      }
+                  } else {
+                      recPill.setVisibility(View.GONE);
+                  }
+              }
+
+              private void bindVideoSurfaces(Call call) {
+                  InCallService.VideoCall vc = call.getVideoCall();
+                  if (vc == null) return;
+
+                  vc.registerCallback(new InCallService.VideoCall.Callback() {
+                      @Override
+                      public void onSessionModifyRequestReceived(VideoProfile videoProfile) {
+                          if (VideoProfile.isVideo(videoProfile.getVideoState())) {
+                              vc.sendSessionModifyResponse(new VideoProfile(VideoProfile.STATE_BIDIRECTIONAL));
+                              runOnUiThread(() -> setupVideoViews(vc));
+                          }
+                      }
+                      @Override public void onSessionModifyResponseReceived(int status, VideoProfile req, VideoProfile res) {}
+                      @Override public void onCallSessionEvent(int event) {}
+                      @Override public void onPeerDimensionsChanged(int width, int height) {}
+                      @Override public void onVideoQualityChanged(int videoQuality) {}
+                      @Override public void onCallDataUsageChanged(long dataUsage) {}
+                      @Override public void onCameraCapabilitiesChanged(VideoProfile.CameraCapabilities caps) {}
+                  });
+
+                  if (call.getDetails() != null && VideoProfile.isVideo(call.getDetails().getVideoState())) {
+                      setupVideoViews(vc);
+                  }
+              }
+
+              private void setupVideoViews(InCallService.VideoCall vc) {
+                  if (isVideoActive) return;
+                  isVideoActive = true;
+                  remoteVideoView.setVisibility(View.VISIBLE);
+                  localVideoView.setVisibility(View.VISIBLE);
+                  styleVectorCircle(videoBtn, true);
+
+                  String frontCam = getFrontCameraId();
+                  if (frontCam != null) vc.setCamera(frontCam);
+
+                  if (remoteVideoView.isAvailable()) {
+                      vc.setDisplaySurface(new Surface(remoteVideoView.getSurfaceTexture()));
+                  } else {
+                      remoteVideoView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
+                          @Override public void onSurfaceTextureAvailable(SurfaceTexture st, int w, int h) {
+                              vc.setDisplaySurface(new Surface(st));
+                          }
+                          @Override public void onSurfaceTextureSizeChanged(SurfaceTexture st, int w, int h) {}
+                          @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture st) { return true; }
+                          @Override public void onSurfaceTextureUpdated(SurfaceTexture st) {}
+                      });
+                  }
+
+                  if (localVideoView.isAvailable()) {
+                      vc.setPreviewSurface(new Surface(localVideoView.getSurfaceTexture()));
+                  } else {
+                      localVideoView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
+                          @Override public void onSurfaceTextureAvailable(SurfaceTexture st, int w, int h) {
+                              vc.setPreviewSurface(new Surface(st));
+                          }
+                          @Override public void onSurfaceTextureSizeChanged(SurfaceTexture st, int w, int h) {}
+                          @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture st) { return true; }
+                          @Override public void onSurfaceTextureUpdated(SurfaceTexture st) {}
+                      });
+                  }
+              }
+
+              private String getFrontCameraId() {
+                  try {
+                      CameraManager cm = (CameraManager) getSystemService(CAMERA_SERVICE);
+                      if (cm != null) {
+                          for (String id : cm.getCameraIdList()) {
+                              Integer facing = cm.getCameraCharacteristics(id).get(CameraCharacteristics.LENS_FACING);
+                              if (facing != null && facing == CameraCharacteristics.LENS_FACING_FRONT) return id;
+                          }
+                      }
+                  } catch (Exception ignored) {}
+                  return null;
+              }
+
+              private void updateUi(Call call) {
+                  if (call == null) {
+                      finish();
+                      return;
+                  }
+                  String number = "Unknown";
+                  if (call.getDetails() != null && call.getDetails().getHandle() != null) {
+                      number = call.getDetails().getHandle().getSchemeSpecificPart();
+                  }
+                  currentCallerNumber = number;
+                  callerNameView.setText(lookupContactName(number));
+                  bindVideoSurfaces(call);
+
+                  int state = call.getState();
+                  if (state == Call.STATE_RINGING) {
+                      statusView.setText("");
+                      incomingContainer.setVisibility(View.VISIBLE);
+                      activeContainer.setVisibility(View.GONE);
+                      recPill.setVisibility(View.GONE);
+                  } else if (state == Call.STATE_ACTIVE) {
+                      incomingContainer.setVisibility(View.GONE);
+                      activeContainer.setVisibility(View.VISIBLE);
+                      updateRecordingPill(CallManager.isRecording());
+                      if (callStartTime == 0) {
+                          callStartTime = System.currentTimeMillis();
+                          timerHandler.post(timerRunnable);
+                      }
+                  } else if (state == Call.STATE_DIALING || state == Call.STATE_CONNECTING) {
+                      statusView.setText("calling mobile...");
+                      incomingContainer.setVisibility(View.GONE);
+                      activeContainer.setVisibility(View.VISIBLE);
+                      recPill.setVisibility(View.GONE);
+                  } else if (state == Call.STATE_DISCONNECTED) {
+                      statusView.setText("Call Ended");
+                      recPill.setVisibility(View.GONE);
+                      timerHandler.removeCallbacks(timerRunnable);
+                      new Handler(Looper.getMainLooper()).postDelayed(this::finish, 800);
+                  }
+              }
+
+              private String lookupContactName(String number) {
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS)
+                          != PackageManager.PERMISSION_GRANTED) {
+                      return number;
+                  }
+                  try {
+                      Uri uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number));
+                      Cursor c = getContentResolver().query(uri, new String[]{ContactsContract.PhoneLookup.DISPLAY_NAME}, null, null, null);
+                      if (c != null) {
+                          if (c.moveToFirst()) {
+                              String name = c.getString(0);
+                              c.close();
+                              return name;
+                          }
+                          c.close();
+                      }
+                  } catch (Exception ignored) {}
+                  return number;
+              }
+
+              @Override
+              public void onCallStateChanged(Call call, int state) {
+                  runOnUiThread(() -> updateUi(call));
+              }
+
+              @Override
+              public void onRecordingChanged(boolean recording) {
+                  runOnUiThread(() -> updateRecordingPill(recording));
+              }
+
+              @Override
+              protected void onDestroy() {
+                  super.onDestroy();
+                  timerHandler.removeCallbacks(timerRunnable);
+                  CallManager.setListener(null);
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/iosdialer/app/MainActivity.java
+          package com.iosdialer.app;
+
+          import android.Manifest;
+          import android.app.AlertDialog;
+          import android.app.role.RoleManager;
+          import android.content.ContentProviderOperation;
+          import android.content.ContentUris;
+          import android.content.ContentValues;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.content.pm.PackageManager;
+          import android.database.Cursor;
+          import android.graphics.Color;
+          import android.graphics.PorterDuff;
+          import android.graphics.Typeface;
+          import android.graphics.drawable.GradientDrawable;
+          import android.media.AudioManager;
+          import android.media.MediaPlayer;
+          import android.media.ToneGenerator;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.provider.CallLog;
+          import android.provider.ContactsContract;
+          import android.provider.MediaStore;
+          import android.telecom.PhoneAccountHandle;
+          import android.telecom.TelecomManager;
+          import android.text.Editable;
+          import android.text.TextWatcher;
+          import android.text.format.DateUtils;
+          import android.view.Gravity;
+          import android.view.View;
+          import android.widget.EditText;
+          import android.widget.FrameLayout;
+          import android.widget.HorizontalScrollView;
+          import android.widget.ImageView;
+          import android.widget.LinearLayout;
+          import android.widget.PopupMenu;
+          import android.widget.ScrollView;
+          import android.widget.TextView;
+          import android.widget.Toast;
+          import androidx.appcompat.app.AppCompatActivity;
+          import androidx.core.app.ActivityCompat;
+          import androidx.core.content.ContextCompat;
+          import java.util.ArrayList;
+          import java.util.HashSet;
+          import java.util.LinkedHashMap;
+          import java.util.List;
+          import java.util.Map;
+          import java.util.Set;
+
+          public class MainActivity extends AppCompatActivity {
+              private static final int REQ_PERMS = 101;
+              private static final int REQ_ROLE = 102;
+              private static final String PREFS = "ios26_phone_prefs";
+
+              private FrameLayout contentArea;
+              private LinearLayout defaultBanner, bottomNavHost;
+              private boolean isUnified = true;
+              private int selectedSimIndex = 0; // 0 = SIM 1, 1 = SIM 2
+              private int currentTab = 0;
+              private int callsFilter = 0;
+              private boolean isSelectMode = false;
+              private final Set<String> selectedCallIds = new HashSet<>();
+              private boolean showingContactLists = false;
+              private String activeContactAccount = null;
+
+              private StringBuilder dialedNumber = new StringBuilder();
+              private TextView numberDisplay, addNumberBtn, backspaceBtn;
+              private ToneGenerator toneGen;
+              private MediaPlayer activePlayer;
+              private Uri playingUri;
+
+              private final int IOS_BG = Color.parseColor("#F2F2F7");
+              private final int IOS_BLUE = Color.parseColor("#007AFF");
+              private final int IOS_GREEN = Color.parseColor("#34C759");
+              private final int IOS_RED = Color.parseColor("#FF3B30");
+              private final int IOS_GRAY = Color.parseColor("#E5E5EA");
+              private final int IOS_SUBTEXT = Color.parseColor("#8E8E93");
+              private final int[] AVATAR_COLORS = {
+                  Color.parseColor("#5AC8FA"), Color.parseColor("#AF52DE"),
+                  Color.parseColor("#FF9500"), Color.parseColor("#34C759"),
+                  Color.parseColor("#FF2D55"), Color.parseColor("#5856D6")
+              };
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
+                  isUnified = sp.getBoolean("is_unified", true);
+                  selectedSimIndex = sp.getInt("selected_sim", 0);
+                  try { toneGen = new ToneGenerator(AudioManager.STREAM_DTMF, 70); } catch (Exception ignored) {}
+
+                  buildRootLayout();
+                  handleIncomingDialIntent(getIntent());
+                  requestNeededPermissions();
+              }
+
+              @Override
+              protected void onNewIntent(Intent intent) {
+                  super.onNewIntent(intent);
+                  handleIncomingDialIntent(intent);
+              }
+
+              private void handleIncomingDialIntent(Intent intent) {
+                  if (intent != null && intent.getData() != null && "tel".equals(intent.getData().getScheme())) {
+                      String num = intent.getData().getSchemeSpecificPart();
+                      if (num != null) {
+                          dialedNumber = new StringBuilder(num);
+                          selectTab(isUnified ? 2 : 3);
+                      }
+                  }
+              }
+
+              private int dp(int v) {
+                  return Math.round(v * getResources().getDisplayMetrics().density);
+              }
+
+              private void buildRootLayout() {
+                  FrameLayout outer = new FrameLayout(this);
+                  outer.setBackgroundColor(IOS_BG);
+
+                  LinearLayout mainCol = new LinearLayout(this);
+                  mainCol.setOrientation(LinearLayout.VERTICAL);
+
+                  defaultBanner = new LinearLayout(this);
+                  defaultBanner.setBackgroundColor(IOS_BLUE);
+                  defaultBanner.setPadding(dp(16), dp(10), dp(16), dp(10));
+                  defaultBanner.setGravity(Gravity.CENTER);
+                  TextView bannerTxt = new TextView(this);
+                  bannerTxt.setText("Tap here to set as Default Phone App");
+                  bannerTxt.setTextColor(Color.WHITE);
+                  bannerTxt.setTextSize(13);
+                  bannerTxt.setGravity(Gravity.CENTER);
+                  bannerTxt.setTypeface(null, Typeface.BOLD);
+                  defaultBanner.addView(bannerTxt);
+                  defaultBanner.setOnClickListener(v -> requestDefaultDialer());
+                  mainCol.addView(defaultBanner);
+
+                  contentArea = new FrameLayout(this);
+                  mainCol.addView(contentArea, new LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+                  ));
+
+                  outer.addView(mainCol, new FrameLayout.LayoutParams(
+                      FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+                  ));
+
+                  bottomNavHost = new LinearLayout(this);
+                  bottomNavHost.setOrientation(LinearLayout.HORIZONTAL);
+                  bottomNavHost.setGravity(Gravity.CENTER);
+                  bottomNavHost.setPadding(dp(16), dp(8), dp(16), dp(14));
+                  FrameLayout.LayoutParams navLp = new FrameLayout.LayoutParams(
+                      FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT
+                  );
+                  navLp.gravity = Gravity.BOTTOM;
+                  outer.addView(bottomNavHost, navLp);
+
+                  setContentView(outer);
+                  rebuildBottomNav();
+                  selectTab(currentTab);
+              }
+
+              private void rebuildBottomNav() {
+                  bottomNavHost.removeAllViews();
+
+                  LinearLayout pillBar = new LinearLayout(this);
+                  pillBar.setOrientation(LinearLayout.HORIZONTAL);
+                  pillBar.setGravity(Gravity.CENTER);
+                  pillBar.setPadding(dp(6), dp(5), dp(6), dp(5));
+                  GradientDrawable pillBg = new GradientDrawable();
+                  pillBg.setColor(Color.parseColor("#F5FFFFFF"));
+                  pillBg.setCornerRadius(dp(32));
+                  pillBg.setStroke(dp(1), Color.parseColor("#22000000"));
+                  pillBar.setBackground(pillBg);
+                  pillBar.setElevation(dp(8));
+
+                  if (isUnified) {
+                      int[] icons = {R.drawable.ic_ios_calls_clock, R.drawable.ic_ios_contacts, R.drawable.ic_ios_keypad};
+                      String[] labels = {"Calls", "Contacts", "Keypad"};
+                      for (int i = 0; i < labels.length; i++) {
+                          final int idx = i;
+                          pillBar.addView(makeGlassTabItem(icons[i], labels[i], currentTab == idx, v -> {
+                              isSelectMode = false;
+                              selectedCallIds.clear();
+                              showingContactLists = false;
+                              selectTab(idx);
+                          }));
+                      }
+                      LinearLayout.LayoutParams pillLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+                      pillLp.rightMargin = dp(10);
+                      bottomNavHost.addView(pillBar, pillLp);
+
+                      ImageView searchCircle = new ImageView(this);
+                      searchCircle.setImageResource(R.drawable.ic_ios_search);
+                      searchCircle.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+                      searchCircle.setPadding(dp(16), dp(16), dp(16), dp(16));
+                      searchCircle.setColorFilter(currentTab == 3 ? IOS_BLUE : Color.BLACK, PorterDuff.Mode.SRC_IN);
+                      GradientDrawable cBg = new GradientDrawable();
+                      cBg.setShape(GradientDrawable.OVAL);
+                      cBg.setColor(currentTab == 3 ? Color.parseColor("#E3F0FF") : Color.parseColor("#F5FFFFFF"));
+                      cBg.setStroke(dp(1), Color.parseColor("#22000000"));
+                      searchCircle.setBackground(cBg);
+                      searchCircle.setElevation(dp(8));
+                      searchCircle.setLayoutParams(new LinearLayout.LayoutParams(dp(56), dp(56)));
+                      searchCircle.setOnClickListener(v -> selectTab(3));
+                      bottomNavHost.addView(searchCircle);
+                  } else {
+                      int[] icons = {
+                          R.drawable.ic_ios_star, R.drawable.ic_ios_calls_clock,
+                          R.drawable.ic_ios_contacts, R.drawable.ic_ios_keypad, R.drawable.ic_ios_voicemail
+                      };
+                      String[] labels = {"Favorites", "Recents", "Contacts", "Keypad", "Voicemail"};
+                      for (int i = 0; i < labels.length; i++) {
+                          final int idx = i;
+                          pillBar.addView(makeGlassTabItem(icons[i], labels[i], currentTab == idx, v -> {
+                              isSelectMode = false;
+                              selectedCallIds.clear();
+                              showingContactLists = false;
+                              selectTab(idx);
+                          }));
+                      }
+                      bottomNavHost.addView(pillBar, new LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                      ));
+                  }
+              }
+
+              private View makeGlassTabItem(int iconRes, String label, boolean active, View.OnClickListener click) {
+                  LinearLayout item = new LinearLayout(this);
+                  item.setOrientation(LinearLayout.VERTICAL);
+                  item.setGravity(Gravity.CENTER);
+                  item.setPadding(dp(8), dp(6), dp(8), dp(6));
+                  item.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+                  if (active) {
+                      GradientDrawable activeBg = new GradientDrawable();
+                      activeBg.setColor(Color.parseColor("#1A007AFF"));
+                      activeBg.setCornerRadius(dp(24));
+                      item.setBackground(activeBg);
+                  }
+
+                  ImageView iv = new ImageView(this);
+                  iv.setImageResource(iconRes);
+                  iv.setColorFilter(active ? IOS_BLUE : Color.parseColor("#3C3C43"), PorterDuff.Mode.SRC_IN);
+                  iv.setLayoutParams(new LinearLayout.LayoutParams(dp(20), dp(20)));
+                  item.addView(iv);
+
+                  TextView tvLabel = new TextView(this);
+                  tvLabel.setText(label);
+                  tvLabel.setTextSize(10);
+                  tvLabel.setGravity(Gravity.CENTER);
+                  tvLabel.setPadding(0, dp(2), 0, 0);
+                  tvLabel.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
+                  tvLabel.setTextColor(active ? IOS_BLUE : Color.parseColor("#3C3C43"));
+                  item.addView(tvLabel);
+
+                  item.setOnClickListener(click);
+                  return item;
+              }
+
+              @Override
+              protected void onResume() {
+                  super.onResume();
+                  updateDefaultBanner();
+              }
+
+              @Override
+              protected void onDestroy() {
+                  super.onDestroy();
+                  stopAudioPlayback();
+              }
+
+              private void updateDefaultBanner() {
+                  TelecomManager tm = (TelecomManager) getSystemService(TELECOM_SERVICE);
+                  boolean isDefault = tm != null && getPackageName().equals(tm.getDefaultDialerPackage());
+                  defaultBanner.setVisibility(isDefault ? View.GONE : View.VISIBLE);
+              }
+
+              private void requestDefaultDialer() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                      RoleManager rm = getSystemService(RoleManager.class);
+                      if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_DIALER) && !rm.isRoleHeld(RoleManager.ROLE_DIALER)) {
+                          startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_DIALER), REQ_ROLE);
+                          return;
+                      }
+                  }
+                  Intent i = new Intent(TelecomManager.ACTION_CHANGE_DEFAULT_DIALER);
+                  i.putExtra(TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME, getPackageName());
+                  startActivityForResult(i, REQ_ROLE);
+              }
+
+              private void requestNeededPermissions() {
+                  List<String> perms = new ArrayList<>();
+                  perms.add(Manifest.permission.CALL_PHONE);
+                  perms.add(Manifest.permission.SEND_SMS);
+                  perms.add(Manifest.permission.READ_CALL_LOG);
+                  perms.add(Manifest.permission.WRITE_CALL_LOG);
+                  perms.add(Manifest.permission.READ_CONTACTS);
+                  perms.add(Manifest.permission.WRITE_CONTACTS);
+                  perms.add(Manifest.permission.READ_PHONE_STATE);
+                  perms.add(Manifest.permission.RECORD_AUDIO);
+                  perms.add(Manifest.permission.CAMERA);
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                      perms.add(Manifest.permission.READ_MEDIA_AUDIO);
+                  }
+                  List<String> missing = new ArrayList<>();
+                  for (String p : perms) {
+                      if (ContextCompat.checkSelfPermission(this, p) != PackageManager.PERMISSION_GRANTED) {
+                          missing.add(p);
+                      }
+                  }
+                  if (!missing.isEmpty()) {
+                      ActivityCompat.requestPermissions(this, missing.toArray(new String[0]), REQ_PERMS);
+                  }
+              }
+
+              private void setLayoutMode(boolean unified) {
+                  isUnified = unified;
+                  getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("is_unified", unified).apply();
+                  currentTab = unified ? 0 : 1;
+                  isSelectMode = false;
+                  selectedCallIds.clear();
+                  rebuildBottomNav();
+                  selectTab(currentTab);
+              }
+
+              private void setSelectedSim(int idx) {
+                  selectedSimIndex = idx;
+                  getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("selected_sim", idx).apply();
+                  Toast.makeText(this, "Active Calling SIM: SIM " + (idx + 1), Toast.LENGTH_SHORT).show();
+              }
+
+              private void selectTab(int idx) {
+                  currentTab = idx;
+                  rebuildBottomNav();
+                  contentArea.removeAllViews();
+                  if (isUnified) {
+                      switch (idx) {
+                          case 0: contentArea.addView(buildUnifiedCallsView()); break;
+                          case 1: contentArea.addView(showingContactLists ? buildContactListsView() : buildContactsView()); break;
+                          case 2: contentArea.addView(buildKeypadView()); break;
+                          case 3: contentArea.addView(buildGlobalSearchView()); break;
+                      }
+                  } else {
+                      switch (idx) {
+                          case 0: contentArea.addView(buildFavoritesView()); break;
+                          case 1: contentArea.addView(buildClassicRecentsView()); break;
+                          case 2: contentArea.addView(showingContactLists ? buildContactListsView() : buildContactsView()); break;
+                          case 3: contentArea.addView(buildKeypadView()); break;
+                          case 4: contentArea.addView(buildVoicemailView()); break;
+                      }
+                  }
+              }
+
+              // ================= UNIFIED CALLS TAB =================
+              private View buildUnifiedCallsView() {
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setBackgroundColor(IOS_BG);
+
+                  LinearLayout topBar = new LinearLayout(this);
+                  topBar.setOrientation(LinearLayout.HORIZONTAL);
+                  topBar.setGravity(Gravity.CENTER_VERTICAL);
+                  topBar.setPadding(dp(16), dp(14), dp(16), dp(10));
+
+                  TextView leftBtn = new TextView(this);
+                  leftBtn.setText(isSelectMode ? "Done" : "Edit");
+                  leftBtn.setTextColor(IOS_BLUE);
+                  leftBtn.setTextSize(17);
+                  leftBtn.setOnClickListener(v -> {
+                      if (isSelectMode) {
+                          isSelectMode = false;
+                          selectedCallIds.clear();
+                          selectTab(0);
+                      } else {
+                          showEditPopup(v);
+                      }
+                  });
+                  topBar.addView(leftBtn);
+
+                  TextView title = new TextView(this);
+                  String[] filterNames = {"Calls", "Missed", "Voicemail", "Spam"};
+                  title.setText(filterNames[callsFilter]);
+                  title.setTextSize(18);
+                  title.setTextColor(Color.BLACK);
+                  title.setTypeface(null, Typeface.BOLD);
+                  title.setGravity(Gravity.CENTER);
+                  title.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+                  topBar.addView(title);
+
+                  TextView filterBtn = new TextView(this);
+                  filterBtn.setText("≡");
+                  filterBtn.setTextColor(IOS_BLUE);
+                  filterBtn.setTextSize(24);
+                  filterBtn.setPadding(dp(8), 0, dp(4), 0);
+                  filterBtn.setOnClickListener(this::showFilterPopup);
+                  topBar.addView(filterBtn);
+                  root.addView(topBar);
+
+                  if (isSelectMode) {
+                      LinearLayout delBar = new LinearLayout(this);
+                      delBar.setOrientation(LinearLayout.HORIZONTAL);
+                      delBar.setPadding(dp(16), dp(6), dp(16), dp(10));
+                      delBar.setGravity(Gravity.CENTER_VERTICAL);
+
+                      TextView countTxt = new TextView(this);
+                      countTxt.setText(selectedCallIds.size() + " selected");
+                      countTxt.setTextColor(IOS_SUBTEXT);
+                      countTxt.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+                      delBar.addView(countTxt);
+
+                      TextView delBtn = new TextView(this);
+                      delBtn.setText("Delete Selected");
+                      delBtn.setTextColor(IOS_RED);
+                      delBtn.setTypeface(null, Typeface.BOLD);
+                      delBtn.setOnClickListener(v -> deleteSelectedCalls());
+                      delBar.addView(delBtn);
+                      root.addView(delBar);
+                  }
+
+                  ScrollView sv = new ScrollView(this);
+                  LinearLayout scrollBody = new LinearLayout(this);
+                  scrollBody.setOrientation(LinearLayout.VERTICAL);
+                  scrollBody.setPadding(dp(16), dp(4), dp(16), dp(96));
+
+                  if (callsFilter == 0) {
+                      scrollBody.addView(buildFavoritesCarousel());
+                  }
+
+                  TextView recentsHdr = new TextView(this);
+                  recentsHdr.setText(callsFilter == 2 ? "Voicemails & Recordings" : "Recents");
+                  recentsHdr.setTextSize(20);
+                  recentsHdr.setTextColor(Color.BLACK);
+                  recentsHdr.setTypeface(null, Typeface.BOLD);
+                  recentsHdr.setPadding(dp(4), dp(12), 0, dp(8));
+                  scrollBody.addView(recentsHdr);
+
+                  if (callsFilter == 2) {
+                      scrollBody.addView(buildRecordingsListCard());
+                  } else {
+                      populateCallLogInto(scrollBody, callsFilter, "");
+                  }
+
+                  sv.addView(scrollBody);
+                  root.addView(sv, new LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+                  ));
+                  return root;
+              }
+
+              private void showFilterPopup(View anchor) {
+                  PopupMenu menu = new PopupMenu(this, anchor);
+                  // SIM 1 / SIM 2 Switcher
+                  menu.getMenu().add(0, 20, 0, (selectedSimIndex == 0 ? "● " : "  ") + "Use SIM 1 for Calls");
+                  menu.getMenu().add(0, 21, 1, (selectedSimIndex == 1 ? "● " : "  ") + "Use SIM 2 for Calls");
+                  // Layout Switcher
+                  menu.getMenu().add(1, 10, 2, (isUnified ? "• " : "  ") + "Unified Layout (iOS 26)");
+                  menu.getMenu().add(1, 11, 3, (!isUnified ? "• " : "  ") + "Classic Layout");
+                  // Filters
+                  menu.getMenu().add(2, 0, 4, (callsFilter == 0 ? "✓ " : "  ") + "Calls (All)");
+                  menu.getMenu().add(2, 1, 5, (callsFilter == 1 ? "✓ " : "  ") + "Missed");
+                  menu.getMenu().add(2, 2, 6, (callsFilter == 2 ? "✓ " : "  ") + "Voicemail & Recordings");
+                  menu.getMenu().add(2, 3, 7, (callsFilter == 3 ? "✓ " : "  ") + "Spam / Unknown");
+
+                  menu.setOnMenuItemClickListener(item -> {
+                      int id = item.getItemId();
+                      if (id == 20) { setSelectedSim(0); return true; }
+                      if (id == 21) { setSelectedSim(1); return true; }
+                      if (id == 10) { setLayoutMode(true); return true; }
+                      if (id == 11) { setLayoutMode(false); return true; }
+                      callsFilter = id;
+                      selectTab(currentTab);
+                      return true;
+                  });
+                  menu.show();
+              }
+
+              // ================= VOICEMAIL & RECORDINGS PLAYER =================
+              private View buildRecordingsListCard() {
+                  LinearLayout container = new LinearLayout(this);
+                  container.setOrientation(LinearLayout.VERTICAL);
+
+                  LinearLayout card = new LinearLayout(this);
+                  card.setOrientation(LinearLayout.VERTICAL);
+                  GradientDrawable bg = new GradientDrawable();
+                  bg.setColor(Color.WHITE);
+                  bg.setCornerRadius(dp(18));
+                  card.setBackground(bg);
+
+                  int count = 0;
+                  try {
+                      String sel = MediaStore.Audio.Media.DISPLAY_NAME + " LIKE 'Call_%'";
+                      Cursor c = getContentResolver().query(
+                          MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                          new String[]{
+                              MediaStore.Audio.Media._ID,
+                              MediaStore.Audio.Media.DISPLAY_NAME,
+                              MediaStore.Audio.Media.DATE_ADDED
+                          },
+                          sel, null, MediaStore.Audio.Media.DATE_ADDED + " DESC"
+                      );
+                      if (c != null) {
+                          while (c.moveToNext() && count < 50) {
+                              long id = c.getLong(0);
+                              String name = c.getString(1);
+                              long dateSec = c.getLong(2);
+                              Uri uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id);
+                              card.addView(makeRecordingRow(uri, name, dateSec));
+                              count++;
+                          }
+                          c.close();
+                      }
+                  } catch (Exception ignored) {}
+
+                  if (count == 0) {
+                      TextView empty = makeEmptyNote("No voicemails or call recordings yet.\nRecordings save automatically when a call connects.");
+                      card.addView(empty);
+                  }
+                  container.addView(card);
+
+                  TextView callVmBtn = new TextView(this);
+                  callVmBtn.setText("Call Carrier Voicemail");
+                  callVmBtn.setTextColor(IOS_BLUE);
+                  callVmBtn.setTextSize(16);
+                  callVmBtn.setGravity(Gravity.CENTER);
+                  callVmBtn.setPadding(dp(16), dp(14), dp(16), dp(14));
+                  GradientDrawable vmBg = new GradientDrawable();
+                  vmBg.setColor(Color.WHITE);
+                  vmBg.setCornerRadius(dp(14));
+                  callVmBtn.setBackground(vmBg);
+                  LinearLayout.LayoutParams vLp = new LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                  );
+                  vLp.topMargin = dp(12);
+                  callVmBtn.setLayoutParams(vLp);
+                  callVmBtn.setOnClickListener(v -> makeCall("123"));
+                  container.addView(callVmBtn);
+                  return container;
+              }
+
+              private View makeRecordingRow(Uri uri, String name, long dateSec) {
+                  LinearLayout wrap = new LinearLayout(this);
+                  wrap.setOrientation(LinearLayout.VERTICAL);
+
+                  LinearLayout row = new LinearLayout(this);
+                  row.setOrientation(LinearLayout.HORIZONTAL);
+                  row.setGravity(Gravity.CENTER_VERTICAL);
+                  row.setPadding(dp(14), dp(12), dp(14), dp(12));
+
+                  LinearLayout left = new LinearLayout(this);
+                  left.setOrientation(LinearLayout.VERTICAL);
+                  left.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+                  TextView title = new TextView(this);
+                  title.setText(name.replace(".m4a", ""));
+                  title.setTextSize(15);
+                  title.setTextColor(Color.BLACK);
+                  title.setTypeface(null, Typeface.BOLD);
+                  title.setSingleLine(true);
+                  left.addView(title);
+
+                  TextView sub = new TextView(this);
+                  sub.setText(DateUtils.getRelativeTimeSpanString(dateSec * 1000L));
+                  sub.setTextSize(12);
+                  sub.setTextColor(IOS_SUBTEXT);
+                  left.addView(sub);
+                  row.addView(left);
+
+                  boolean isPlayingThis = uri.equals(playingUri) && activePlayer != null && activePlayer.isPlaying();
+                  TextView playBtn = new TextView(this);
+                  playBtn.setText(isPlayingThis ? "Stop" : "Play");
+                  playBtn.setTextColor(IOS_BLUE);
+                  playBtn.setTextSize(14);
+                  playBtn.setTypeface(null, Typeface.BOLD);
+                  playBtn.setPadding(dp(12), dp(6), dp(12), dp(6));
+                  playBtn.setOnClickListener(v -> {
+                      if (uri.equals(playingUri) && activePlayer != null && activePlayer.isPlaying()) {
+                          stopAudioPlayback();
+                      } else {
+                          playAudioUri(uri);
+                      }
+                      selectTab(currentTab);
+                  });
+                  row.addView(playBtn);
+
+                  TextView delBtn = new TextView(this);
+                  delBtn.setText("Delete");
+                  delBtn.setTextColor(IOS_RED);
+                  delBtn.setTextSize(14);
+                  delBtn.setPadding(dp(8), dp(6), dp(4), dp(6));
+                  delBtn.setOnClickListener(v -> {
+                      stopAudioPlayback();
+                      try {
+                          getContentResolver().delete(uri, null, null);
+                          Toast.makeText(this, "Deleted", Toast.LENGTH_SHORT).show();
+                          selectTab(currentTab);
+                      } catch (Exception e) {
+                          Toast.makeText(this, "Cannot delete file", Toast.LENGTH_SHORT).show();
+                      }
+                  });
+                  row.addView(delBtn);
+
+                  wrap.addView(row);
+                  View line = new View(this);
+                  line.setBackgroundColor(Color.parseColor("#EFEFF4"));
+                  wrap.addView(line, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1));
+                  return wrap;
+              }
+
+              private void playAudioUri(Uri uri) {
+                  stopAudioPlayback();
+                  try {
+                      activePlayer = new MediaPlayer();
+                      activePlayer.setDataSource(this, uri);
+                      activePlayer.prepare();
+                      activePlayer.start();
+                      playingUri = uri;
+                      activePlayer.setOnCompletionListener(mp -> {
+                          stopAudioPlayback();
+                          selectTab(currentTab);
+                      });
+                  } catch (Exception e) {
+                      Toast.makeText(this, "Unable to play audio", Toast.LENGTH_SHORT).show();
+                  }
+              }
+
+              private void stopAudioPlayback() {
+                  if (activePlayer != null) {
+                      try { activePlayer.stop(); } catch (Exception ignored) {}
+                      try { activePlayer.release(); } catch (Exception ignored) {}
+                      activePlayer = null;
+                  }
+                  playingUri = null;
+              }
+
+              private View buildFavoritesCarousel() {
+                  HorizontalScrollView hsv = new HorizontalScrollView(this);
+                  hsv.setHorizontalScrollBarEnabled(false);
+                  LinearLayout row = new LinearLayout(this);
+                  row.setOrientation(LinearLayout.HORIZONTAL);
+                  row.setPadding(0, dp(4), 0, dp(8));
+
+                  int count = 0;
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS)
+                          == PackageManager.PERMISSION_GRANTED) {
+                      Cursor c = getContentResolver().query(
+                          ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                          new String[]{ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER},
+                          ContactsContract.Contacts.STARRED + " = 1",
+                          null, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC"
+                      );
+                      if (c != null) {
+                          while (c.moveToNext() && count < 10) {
+                              row.addView(makeFavoriteCard(c.getString(0), c.getString(1), count));
+                              count++;
+                          }
+                          c.close();
+                      }
+                  }
+                  if (count == 0) row.addView(makeAddFavoriteCard());
+                  hsv.addView(row);
+                  return hsv;
+              }
+
+              private View makeFavoriteCard(String name, String number, int colorIdx) {
+                  LinearLayout card = new LinearLayout(this);
+                  card.setOrientation(LinearLayout.VERTICAL);
+                  card.setGravity(Gravity.CENTER);
+                  card.setPadding(dp(12), dp(16), dp(12), dp(14));
+                  GradientDrawable bg = new GradientDrawable();
+                  bg.setColor(Color.WHITE);
+                  bg.setCornerRadius(dp(20));
+                  card.setBackground(bg);
+                  LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(120), dp(136));
+                  lp.rightMargin = dp(10);
+                  card.setLayoutParams(lp);
+
+                  card.addView(makeAvatarView(name, 54, colorIdx));
+
+                  TextView tv = new TextView(this);
+                  tv.setText(name);
+                  tv.setTextSize(14);
+                  tv.setTextColor(Color.BLACK);
+                  tv.setTypeface(null, Typeface.BOLD);
+                  tv.setSingleLine(true);
+                  tv.setGravity(Gravity.CENTER);
+                  tv.setPadding(0, dp(8), 0, dp(2));
+                  card.addView(tv);
+
+                  TextView sub = new TextView(this);
+                  sub.setText("mobile");
+                  sub.setTextSize(11);
+                  sub.setTextColor(IOS_SUBTEXT);
+                  sub.setGravity(Gravity.CENTER);
+                  card.addView(sub);
+
+                  card.setOnClickListener(v -> makeCall(number));
+                  return card;
+              }
+
+              private View makeAddFavoriteCard() {
+                  LinearLayout card = new LinearLayout(this);
+                  card.setOrientation(LinearLayout.VERTICAL);
+                  card.setGravity(Gravity.CENTER);
+                  card.setPadding(dp(14), dp(16), dp(14), dp(16));
+                  GradientDrawable bg = new GradientDrawable();
+                  bg.setColor(Color.WHITE);
+                  bg.setCornerRadius(dp(20));
+                  card.setBackground(bg);
+                  card.setLayoutParams(new LinearLayout.LayoutParams(dp(135), dp(120)));
+
+                  ImageView star = new ImageView(this);
+                  star.setImageResource(R.drawable.ic_ios_star);
+                  star.setColorFilter(IOS_BLUE, PorterDuff.Mode.SRC_IN);
+                  star.setLayoutParams(new LinearLayout.LayoutParams(dp(28), dp(28)));
+                  card.addView(star);
+
+                  TextView lbl = new TextView(this);
+                  lbl.setText("Add Favorite");
+                  lbl.setTextSize(13);
+                  lbl.setTextColor(IOS_BLUE);
+                  lbl.setPadding(0, dp(8), 0, 0);
+                  card.addView(lbl);
+
+                  card.setOnClickListener(v -> showPickFavoriteDialog());
+                  return card;
+              }
+
+              private void showEditPopup(View anchor) {
+                  PopupMenu menu = new PopupMenu(this, anchor);
+                  menu.getMenu().add(0, 1, 0, "Name and Photo Sharing");
+                  menu.getMenu().add(0, 2, 1, "Edit Favorites");
+                  menu.getMenu().add(0, 3, 2, "Select Calls");
+                  menu.setOnMenuItemClickListener(item -> {
+                      if (item.getItemId() == 1) {
+                          Toast.makeText(this, "Name & Photo Sharing enabled", Toast.LENGTH_SHORT).show();
+                      } else if (item.getItemId() == 2) {
+                          showPickFavoriteDialog();
+                      } else if (item.getItemId() == 3) {
+                          isSelectMode = true;
+                          selectedCallIds.clear();
+                          selectTab(currentTab);
+                      }
+                      return true;
+                  });
+                  menu.show();
+              }
+
+              private void showPickFavoriteDialog() {
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS)
+                          != PackageManager.PERMISSION_GRANTED) {
+                      requestNeededPermissions();
+                      return;
+                  }
+                  List<String> names = new ArrayList<>();
+                  List<String> contactIds = new ArrayList<>();
+                  Cursor c = getContentResolver().query(
+                      ContactsContract.Contacts.CONTENT_URI,
+                      new String[]{ContactsContract.Contacts._ID, ContactsContract.Contacts.DISPLAY_NAME},
+                      ContactsContract.Contacts.HAS_PHONE_NUMBER + " = 1",
+                      null, ContactsContract.Contacts.DISPLAY_NAME + " ASC"
+                  );
+                  if (c != null) {
+                      while (c.moveToNext() && names.size() < 100) {
+                          String id = c.getString(0);
+                          String nm = c.getString(1);
+                          if (nm != null) { contactIds.add(id); names.add(nm); }
+                      }
+                      c.close();
+                  }
+                  if (names.isEmpty()) {
+                      Toast.makeText(this, "No contacts found", Toast.LENGTH_SHORT).show();
+                      return;
+                  }
+                  new AlertDialog.Builder(this)
+                      .setTitle("Pin Contact to Favorites")
+                      .setItems(names.toArray(new String[0]), (d, which) -> {
+                          ContentValues cv = new ContentValues();
+                          cv.put(ContactsContract.Contacts.STARRED, 1);
+                          getContentResolver().update(
+                              ContactsContract.Contacts.CONTENT_URI, cv,
+                              ContactsContract.Contacts._ID + " = ?", new String[]{contactIds.get(which)}
+                          );
+                          Toast.makeText(this, "Pinned " + names.get(which), Toast.LENGTH_SHORT).show();
+                          selectTab(currentTab);
+                      })
+                      .show();
+              }
+
+              private void deleteSelectedCalls() {
+                  if (selectedCallIds.isEmpty()) return;
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_CALL_LOG)
+                          != PackageManager.PERMISSION_GRANTED) {
+                      requestNeededPermissions();
+                      return;
+                  }
+                  for (String id : selectedCallIds) {
+                      getContentResolver().delete(CallLog.Calls.CONTENT_URI, CallLog.Calls._ID + " = ?", new String[]{id});
+                  }
+                  Toast.makeText(this, "Deleted " + selectedCallIds.size() + " call(s)", Toast.LENGTH_SHORT).show();
+                  selectedCallIds.clear();
+                  isSelectMode = false;
+                  selectTab(currentTab);
+              }
+
+              private void populateCallLogInto(LinearLayout container, int filterMode, String query) {
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG)
+                          != PackageManager.PERMISSION_GRANTED) {
+                      container.addView(makeEmptyNote("Allow Call Log permission to view calls."));
+                      return;
+                  }
+                  String sel = filterMode == 1 ? CallLog.Calls.TYPE + " = " + CallLog.Calls.MISSED_TYPE : null;
+                  Cursor c = getContentResolver().query(
+                      CallLog.Calls.CONTENT_URI,
+                      new String[]{CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.TYPE, CallLog.Calls.DATE},
+                      sel, null, CallLog.Calls.DATE + " DESC"
+                  );
+
+                  LinearLayout card = new LinearLayout(this);
+                  card.setOrientation(LinearLayout.VERTICAL);
+                  GradientDrawable cardBg = new GradientDrawable();
+                  cardBg.setColor(Color.WHITE);
+                  cardBg.setCornerRadius(dp(18));
+                  card.setBackground(cardBg);
+
+                  int count = 0;
+                  String q = query.toLowerCase();
+                  if (c != null) {
+                      while (c.moveToNext() && count < 80) {
+                          String id = c.getString(0);
+                          String num = c.getString(1);
+                          String name = c.getString(2);
+                          int type = c.getInt(3);
+                          long date = c.getLong(4);
+
+                          boolean isUnknown = (name == null || name.isEmpty());
+                          if (filterMode == 3 && !isUnknown) continue;
+
+                          String label = isUnknown ? (num == null ? "Unknown" : num) : name;
+                          if (!q.isEmpty() && !label.toLowerCase().contains(q) && (num == null || !num.contains(q))) {
+                              continue;
+                          }
+
+                          String sub = type == CallLog.Calls.OUTGOING_TYPE ? "↗ Outgoing" :
+                                       type == CallLog.Calls.MISSED_TYPE ? "↙ Missed" : "↙ Incoming";
+                          String time = DateUtils.getRelativeTimeSpanString(date).toString();
+                          card.addView(makeIos26CallRow(id, label, sub, time, type == CallLog.Calls.MISSED_TYPE ? IOS_RED : Color.BLACK, num, count));
+                          count++;
+                      }
+                      c.close();
+                  }
+
+                  if (count == 0) container.addView(makeEmptyNote("No calls found."));
+                  else container.addView(card);
+              }
+
+              private View makeIos26CallRow(String id, String title, String sub, String time, int titleColor, String number, int idx) {
+                  LinearLayout wrap = new LinearLayout(this);
+                  wrap.setOrientation(LinearLayout.VERTICAL);
+
+                  LinearLayout row = new LinearLayout(this);
+                  row.setOrientation(LinearLayout.HORIZONTAL);
+                  row.setGravity(Gravity.CENTER_VERTICAL);
+                  row.setPadding(dp(14), dp(11), dp(14), dp(11));
+
+                  if (isSelectMode) {
+                      TextView chk = new TextView(this);
+                      boolean checked = selectedCallIds.contains(id);
+                      chk.setText(checked ? "●" : "○");
+                      chk.setTextSize(22);
+                      chk.setTextColor(checked ? IOS_BLUE : IOS_SUBTEXT);
+                      chk.setPadding(0, 0, dp(10), 0);
+                      row.addView(chk);
+                  }
+
+                  row.addView(makeAvatarView(title, 40, idx));
+
+                  LinearLayout mid = new LinearLayout(this);
+                  mid.setOrientation(LinearLayout.VERTICAL);
+                  mid.setPadding(dp(12), 0, dp(8), 0);
+                  mid.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+                  TextView t1 = new TextView(this);
+                  t1.setText(title);
+                  t1.setTextSize(16);
+                  t1.setTextColor(titleColor);
+                  t1.setTypeface(null, Typeface.BOLD);
+                  t1.setSingleLine(true);
+                  mid.addView(t1);
+
+                  TextView t2 = new TextView(this);
+                  t2.setText(sub);
+                  t2.setTextSize(13);
+                  t2.setTextColor(IOS_SUBTEXT);
+                  mid.addView(t2);
+                  row.addView(mid);
+
+                  TextView tTime = new TextView(this);
+                  tTime.setText(time);
+                  tTime.setTextSize(12);
+                  tTime.setTextColor(IOS_SUBTEXT);
+                  tTime.setPadding(0, 0, dp(10), 0);
+                  row.addView(tTime);
+
+                  // Blue iPhone Call Button on every row
+                  if (!isSelectMode) {
+                      ImageView blueCall = new ImageView(this);
+                      blueCall.setImageResource(R.drawable.ic_ios_phone);
+                      blueCall.setColorFilter(IOS_BLUE, PorterDuff.Mode.SRC_IN);
+                      blueCall.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+                      blueCall.setPadding(dp(9), dp(9), dp(9), dp(9));
+                      GradientDrawable bBg = new GradientDrawable();
+                      bBg.setShape(GradientDrawable.OVAL);
+                      bBg.setColor(Color.parseColor("#F2F2F7"));
+                      blueCall.setBackground(bBg);
+                      blueCall.setLayoutParams(new LinearLayout.LayoutParams(dp(36), dp(36)));
+                      blueCall.setOnClickListener(v -> makeCall(number));
+                      row.addView(blueCall);
+                  }
+
+                  row.setOnClickListener(v -> {
+                      if (isSelectMode) {
+                          if (selectedCallIds.contains(id)) selectedCallIds.remove(id);
+                          else selectedCallIds.add(id);
+                          selectTab(currentTab);
+                      } else {
+                          makeCall(number);
+                      }
+                  });
+
+                  wrap.addView(row);
+                  View line = new View(this);
+                  line.setBackgroundColor(Color.parseColor("#EFEFF4"));
+                  LinearLayout.LayoutParams lLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1);
+                  lLp.leftMargin = dp(66);
+                  wrap.addView(line, lLp);
+                  return wrap;
+              }
+
+              private View buildGlobalSearchView() {
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setBackgroundColor(IOS_BG);
+                  root.setPadding(dp(16), dp(14), dp(16), dp(92));
+
+                  TextView hdr = new TextView(this);
+                  hdr.setText("Search Calls & Contacts");
+                  hdr.setTextSize(22);
+                  hdr.setTextColor(Color.BLACK);
+                  hdr.setTypeface(null, Typeface.BOLD);
+                  hdr.setPadding(dp(4), 0, 0, dp(10));
+                  root.addView(hdr);
+
+                  ScrollView sv = new ScrollView(this);
+                  LinearLayout results = new LinearLayout(this);
+                  results.setOrientation(LinearLayout.VERTICAL);
+                  sv.addView(results);
+                  root.addView(sv, new LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+                  ));
+
+                  EditText searchBox = new EditText(this);
+                  searchBox.setHint("Search calls, contacts, voicemails");
+                  searchBox.setSingleLine(true);
+                  searchBox.setPadding(dp(16), dp(12), dp(16), dp(12));
+                  GradientDrawable sBg = new GradientDrawable();
+                  sBg.setColor(Color.WHITE);
+                  sBg.setCornerRadius(dp(24));
+                  sBg.setStroke(dp(1), Color.parseColor("#22000000"));
+                  searchBox.setBackground(sBg);
+                  LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                  );
+                  sLp.topMargin = dp(10);
+                  root.addView(searchBox, sLp);
+
+                  Runnable runSearch = () -> {
+                      results.removeAllViews();
+                      populateCallLogInto(results, 0, searchBox.getText().toString().trim());
+                  };
+                  runSearch.run();
+
+                  searchBox.addTextChangedListener(new TextWatcher() {
+                      @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+                      @Override public void onTextChanged(CharSequence s, int a, int b, int c) { runSearch.run(); }
+                      @Override public void afterTextChanged(Editable s) {}
+                  });
+                  return root;
+              }
+
+              private View buildContactListsView() {
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setBackgroundColor(IOS_BG);
+                  root.setPadding(dp(16), dp(14), dp(16), dp(96));
+
+                  TextView hdr = new TextView(this);
+                  hdr.setText("Lists");
+                  hdr.setTextSize(32);
+                  hdr.setTextColor(Color.BLACK);
+                  hdr.setTypeface(null, Typeface.BOLD);
+                  hdr.setPadding(dp(4), dp(4), 0, dp(14));
+                  root.addView(hdr);
+
+                  Map<String, Integer> accounts = new LinkedHashMap<>();
+                  int total = 0;
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS)
+                          == PackageManager.PERMISSION_GRANTED) {
+                      Cursor c = getContentResolver().query(
+                          ContactsContract.RawContacts.CONTENT_URI,
+                          new String[]{ContactsContract.RawContacts.ACCOUNT_NAME},
+                          ContactsContract.RawContacts.DELETED + " = 0", null, null
+                      );
+                      if (c != null) {
+                          while (c.moveToNext()) {
+                              String acc = c.getString(0);
+                              if (acc == null || acc.isEmpty()) acc = "On My Phone";
+                              accounts.put(acc, accounts.getOrDefault(acc, 0) + 1);
+                              total++;
+                          }
+                          c.close();
+                      }
+                  }
+
+                  LinearLayout card = new LinearLayout(this);
+                  card.setOrientation(LinearLayout.VERTICAL);
+                  GradientDrawable bg = new GradientDrawable();
+                  bg.setColor(Color.WHITE);
+                  bg.setCornerRadius(dp(16));
+                  card.setBackground(bg);
+
+                  card.addView(makeAccountRow("All Contacts", total, null));
+                  for (Map.Entry<String, Integer> e : accounts.entrySet()) {
+                      card.addView(makeAccountRow(e.getKey(), e.getValue(), e.getKey()));
+                  }
+                  root.addView(card);
+                  return root;
+              }
+
+              private View makeAccountRow(String name, int count, String accountFilter) {
+                  LinearLayout row = new LinearLayout(this);
+                  row.setOrientation(LinearLayout.HORIZONTAL);
+                  row.setGravity(Gravity.CENTER_VERTICAL);
+                  row.setPadding(dp(16), dp(14), dp(16), dp(14));
+
+                  TextView tv = new TextView(this);
+                  tv.setText(name);
+                  tv.setTextSize(16);
+                  tv.setTextColor(Color.BLACK);
+                  tv.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+                  row.addView(tv);
+
+                  TextView cnt = new TextView(this);
+                  cnt.setText(count + "  ›");
+                  cnt.setTextSize(15);
+                  cnt.setTextColor(IOS_SUBTEXT);
+                  row.addView(cnt);
+
+                  row.setOnClickListener(v -> {
+                      activeContactAccount = accountFilter;
+                      showingContactLists = false;
+                      selectTab(currentTab);
+                  });
+                  return row;
+              }
+
+              private View buildContactsView() {
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setBackgroundColor(IOS_BG);
+                  root.setPadding(dp(16), dp(14), dp(16), 0);
+
+                  LinearLayout topBar = new LinearLayout(this);
+                  topBar.setOrientation(LinearLayout.HORIZONTAL);
+                  topBar.setGravity(Gravity.CENTER_VERTICAL);
+
+                  TextView backBtn = new TextView(this);
+                  backBtn.setText("‹ Lists");
+                  backBtn.setTextSize(17);
+                  backBtn.setTextColor(IOS_BLUE);
+                  backBtn.setOnClickListener(v -> {
+                      showingContactLists = true;
+                      selectTab(currentTab);
+                  });
+                  topBar.addView(backBtn);
+
+                  TextView title = new TextView(this);
+                  title.setText(activeContactAccount == null ? "Contacts" : activeContactAccount);
+                  title.setTextSize(18);
+                  title.setTextColor(Color.BLACK);
+                  title.setTypeface(null, Typeface.BOLD);
+                  title.setGravity(Gravity.CENTER);
+                  title.setSingleLine(true);
+                  title.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+                  topBar.addView(title);
+
+                  TextView plusBtn = new TextView(this);
+                  plusBtn.setText("+");
+                  plusBtn.setTextSize(28);
+                  plusBtn.setTextColor(IOS_BLUE);
+                  plusBtn.setOnClickListener(v -> showAddContactDialog(""));
+                  topBar.addView(plusBtn);
+                  root.addView(topBar);
+
+                  EditText search = new EditText(this);
+                  search.setHint("Search");
+                  search.setSingleLine(true);
+                  search.setPadding(dp(14), dp(10), dp(14), dp(10));
+                  GradientDrawable sBg = new GradientDrawable();
+                  sBg.setColor(Color.parseColor("#E3E3E8"));
+                  sBg.setCornerRadius(dp(12));
+                  search.setBackground(sBg);
+                  LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                  );
+                  sLp.setMargins(0, dp(10), 0, dp(10));
+                  root.addView(search, sLp);
+
+                  ScrollView sv = new ScrollView(this);
+                  LinearLayout list = new LinearLayout(this);
+                  list.setOrientation(LinearLayout.VERTICAL);
+                  list.setPadding(0, 0, 0, dp(96));
+                  sv.addView(list);
+                  root.addView(sv, new LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+                  ));
+
+                  Runnable loadContacts = () -> {
+                      list.removeAllViews();
+                      String q = search.getText().toString().trim().toLowerCase();
+                      if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS)
+                              != PackageManager.PERMISSION_GRANTED) {
+                          list.addView(makeEmptyNote("Allow Contacts permission to view Contacts."));
+                          return;
+                      }
+                      Cursor c = getContentResolver().query(
+                          ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                          new String[]{ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER},
+                          null, null, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC"
+                      );
+                      LinearLayout card = new LinearLayout(this);
+                      card.setOrientation(LinearLayout.VERTICAL);
+                      GradientDrawable cBg = new GradientDrawable();
+                      cBg.setColor(Color.WHITE);
+                      cBg.setCornerRadius(dp(16));
+                      card.setBackground(cBg);
+
+                      int count = 0;
+                      if (c != null) {
+                          while (c.moveToNext() && count < 200) {
+                              String name = c.getString(0);
+                              String num = c.getString(1);
+                              if (name == null) continue;
+                              if (q.isEmpty() || name.toLowerCase().contains(q) || (num != null && num.contains(q))) {
+                                  card.addView(makeContactRow(name, num, count));
+                                  count++;
+                              }
+                          }
+                          c.close();
+                      }
+                      if (count == 0) list.addView(makeEmptyNote("No contacts found."));
+                      else list.addView(card);
+                  };
+
+                  loadContacts.run();
+                  search.addTextChangedListener(new TextWatcher() {
+                      @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+                      @Override public void onTextChanged(CharSequence s, int a, int b, int c) { loadContacts.run(); }
+                      @Override public void afterTextChanged(Editable s) {}
+                  });
+                  return root;
+              }
+
+              private View makeContactRow(String name, String number, int idx) {
+                  LinearLayout wrap = new LinearLayout(this);
+                  wrap.setOrientation(LinearLayout.VERTICAL);
+
+                  LinearLayout row = new LinearLayout(this);
+                  row.setOrientation(LinearLayout.HORIZONTAL);
+                  row.setGravity(Gravity.CENTER_VERTICAL);
+                  row.setPadding(dp(14), dp(10), dp(14), dp(10));
+
+                  row.addView(makeAvatarView(name, 38, idx));
+
+                  LinearLayout col = new LinearLayout(this);
+                  col.setOrientation(LinearLayout.VERTICAL);
+                  col.setPadding(dp(12), 0, 0, 0);
+                  col.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+                  TextView t1 = new TextView(this);
+                  t1.setText(name);
+                  t1.setTextSize(16);
+                  t1.setTextColor(Color.BLACK);
+                  t1.setTypeface(null, Typeface.BOLD);
+                  col.addView(t1);
+
+                  TextView t2 = new TextView(this);
+                  t2.setText(number);
+                  t2.setTextSize(13);
+                  t2.setTextColor(IOS_SUBTEXT);
+                  col.addView(t2);
+                  row.addView(col);
+
+                  ImageView blueCall = new ImageView(this);
+                  blueCall.setImageResource(R.drawable.ic_ios_phone);
+                  blueCall.setColorFilter(IOS_BLUE, PorterDuff.Mode.SRC_IN);
+                  blueCall.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+                  blueCall.setPadding(dp(9), dp(9), dp(9), dp(9));
+                  GradientDrawable bBg = new GradientDrawable();
+                  bBg.setShape(GradientDrawable.OVAL);
+                  bBg.setColor(Color.parseColor("#F2F2F7"));
+                  blueCall.setBackground(bBg);
+                  blueCall.setLayoutParams(new LinearLayout.LayoutParams(dp(36), dp(36)));
+                  blueCall.setOnClickListener(v -> makeCall(number));
+                  row.addView(blueCall);
+
+                  row.setOnClickListener(v -> makeCall(number));
+                  wrap.addView(row);
+
+                  View line = new View(this);
+                  line.setBackgroundColor(Color.parseColor("#EFEFF4"));
+                  LinearLayout.LayoutParams lLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1);
+                  lLp.leftMargin = dp(64);
+                  wrap.addView(line, lLp);
+                  return wrap;
+              }
+
+              private View buildKeypadView() {
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setBackgroundColor(Color.WHITE);
+                  root.setGravity(Gravity.CENTER_HORIZONTAL);
+                  root.setPadding(dp(24), dp(14), dp(24), dp(92));
+
+                  // SIM Selector Pill at top of Keypad
+                  TextView simPill = new TextView(this);
+                  simPill.setText("SIM " + (selectedSimIndex + 1) + "  ▾");
+                  simPill.setTextSize(12);
+                  simPill.setTextColor(IOS_BLUE);
+                  simPill.setTypeface(null, Typeface.BOLD);
+                  simPill.setPadding(dp(14), dp(5), dp(14), dp(5));
+                  GradientDrawable simBg = new GradientDrawable();
+                  simBg.setColor(Color.parseColor("#EEF5FF"));
+                  simBg.setCornerRadius(dp(14));
+                  simPill.setBackground(simBg);
+                  simPill.setOnClickListener(v -> {
+                      setSelectedSim(selectedSimIndex == 0 ? 1 : 0);
+                      simPill.setText("SIM " + (selectedSimIndex + 1) + "  ▾");
+                  });
+                  root.addView(simPill);
+
+                  numberDisplay = new TextView(this);
+                  numberDisplay.setText(dialedNumber.toString());
+                  numberDisplay.setTextSize(34);
+                  numberDisplay.setTextColor(Color.BLACK);
+                  numberDisplay.setSingleLine(true);
+                  numberDisplay.setGravity(Gravity.CENTER);
+                  numberDisplay.setMinHeight(dp(46));
+                  root.addView(numberDisplay, new LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                  ));
+
+                  addNumberBtn = new TextView(this);
+                  addNumberBtn.setText("Add Number");
+                  addNumberBtn.setTextColor(IOS_BLUE);
+                  addNumberBtn.setTextSize(15);
+                  addNumberBtn.setGravity(Gravity.CENTER);
+                  addNumberBtn.setPadding(0, dp(4), 0, dp(14));
+                  addNumberBtn.setVisibility(dialedNumber.length() > 0 ? View.VISIBLE : View.INVISIBLE);
+                  addNumberBtn.setOnClickListener(v -> showAddContactDialog(dialedNumber.toString()));
+                  root.addView(addNumberBtn, new LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                  ));
+
+                  String[][][] keys = {
+                      {{"1",""}, {"2","A B C"}, {"3","D E F"}},
+                      {{"4","G H I"}, {"5","J K L"}, {"6","M N O"}},
+                      {{"7","P Q R S"}, {"8","T U V"}, {"9","W X Y Z"}},
+                      {{"*",""}, {"0","+"}, {"#",""}}
+                  };
+
+                  for (String[][] rowData : keys) {
+                      LinearLayout row = new LinearLayout(this);
+                      row.setOrientation(LinearLayout.HORIZONTAL);
+                      row.setGravity(Gravity.CENTER);
+                      for (String[] k : rowData) {
+                          LinearLayout btn = new LinearLayout(this);
+                          btn.setOrientation(LinearLayout.VERTICAL);
+                          btn.setGravity(Gravity.CENTER);
+                          GradientDrawable circle = new GradientDrawable();
+                          circle.setShape(GradientDrawable.OVAL);
+                          circle.setColor(IOS_GRAY);
+                          btn.setBackground(circle);
+                          LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(72), dp(72));
+                          lp.setMargins(dp(12), dp(6), dp(12), dp(6));
+                          btn.setLayoutParams(lp);
+
+                          TextView num = new TextView(this);
+                          num.setText(k[0]);
+                          num.setTextSize(30);
+                          num.setTextColor(Color.BLACK);
+                          num.setGravity(Gravity.CENTER);
+                          num.setIncludeFontPadding(false);
+                          num.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+                          btn.addView(num, new LinearLayout.LayoutParams(
+                              LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                          ));
+
+                          if (!k[1].isEmpty()) {
+                              TextView sub = new TextView(this);
+                              sub.setText(k[1]);
+                              sub.setTextSize(9);
+                              sub.setTextColor(Color.BLACK);
+                              sub.setGravity(Gravity.CENTER);
+                              sub.setIncludeFontPadding(false);
+                              sub.setTypeface(null, Typeface.BOLD);
+                              btn.addView(sub, new LinearLayout.LayoutParams(
+                                  LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                              ));
+                          }
+
+                          btn.setOnClickListener(v -> appendDigit(k[0]));
+                          if ("0".equals(k[0])) {
+                              btn.setOnLongClickListener(v -> { appendDigit("+"); return true; });
+                          }
+                          row.addView(btn);
+                      }
+                      root.addView(row);
+                  }
+
+                  LinearLayout bottomRow = new LinearLayout(this);
+                  bottomRow.setOrientation(LinearLayout.HORIZONTAL);
+                  bottomRow.setGravity(Gravity.CENTER);
+                  bottomRow.setPadding(0, dp(10), 0, 0);
+
+                  View leftSpacer = new View(this);
+                  bottomRow.addView(leftSpacer, new LinearLayout.LayoutParams(dp(72), dp(72)));
+
+                  ImageView callBtn = new ImageView(this);
+                  callBtn.setImageResource(R.drawable.ic_ios_phone_green_thumb);
+                  LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(dp(72), dp(72));
+                  cLp.setMargins(dp(24), 0, dp(24), 0);
+                  callBtn.setLayoutParams(cLp);
+                  callBtn.setOnClickListener(v -> {
+                      if (dialedNumber.length() > 0) makeCall(dialedNumber.toString());
+                  });
+                  bottomRow.addView(callBtn);
+
+                  backspaceBtn = new TextView(this);
+                  backspaceBtn.setText("⌫");
+                  backspaceBtn.setTextSize(24);
+                  backspaceBtn.setTextColor(IOS_SUBTEXT);
+                  backspaceBtn.setGravity(Gravity.CENTER);
+                  backspaceBtn.setLayoutParams(new LinearLayout.LayoutParams(dp(72), dp(72)));
+                  backspaceBtn.setVisibility(dialedNumber.length() > 0 ? View.VISIBLE : View.INVISIBLE);
+                  backspaceBtn.setOnClickListener(v -> {
+                      if (dialedNumber.length() > 0) {
+                          dialedNumber.deleteCharAt(dialedNumber.length() - 1);
+                          refreshDialDisplay();
+                      }
+                  });
+                  backspaceBtn.setOnLongClickListener(v -> {
+                      dialedNumber.setLength(0);
+                      refreshDialDisplay();
+                      return true;
+                  });
+                  bottomRow.addView(backspaceBtn);
+
+                  root.addView(bottomRow);
+                  return root;
+              }
+
+              private View buildClassicRecentsView() {
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setBackgroundColor(IOS_BG);
+                  root.setPadding(dp(16), dp(14), dp(16), 0);
+
+                  LinearLayout topRow = new LinearLayout(this);
+                  topRow.setOrientation(LinearLayout.HORIZONTAL);
+                  topRow.setGravity(Gravity.CENTER_VERTICAL);
+
+                  TextView editBtn = new TextView(this);
+                  editBtn.setText(isSelectMode ? "Done" : "Edit");
+                  editBtn.setTextColor(IOS_BLUE);
+                  editBtn.setTextSize(17);
+                  editBtn.setOnClickListener(v -> {
+                      isSelectMode = !isSelectMode;
+                      selectedCallIds.clear();
+                      selectTab(1);
+                  });
+                  topRow.addView(editBtn);
+
+                  LinearLayout segBox = new LinearLayout(this);
+                  segBox.setGravity(Gravity.CENTER);
+                  GradientDrawable segBg = new GradientDrawable();
+                  segBg.setColor(Color.parseColor("#E3E3E8"));
+                  segBg.setCornerRadius(dp(9));
+                  segBox.setBackground(segBg);
+                  segBox.setPadding(dp(3), dp(3), dp(3), dp(3));
+                  TextView allBtn = makeSegmentBtn("All", callsFilter == 0);
+                  TextView missedBtn = makeSegmentBtn("Missed", callsFilter == 1);
+                  allBtn.setOnClickListener(v -> { callsFilter = 0; selectTab(1); });
+                  missedBtn.setOnClickListener(v -> { callsFilter = 1; selectTab(1); });
+                  segBox.addView(allBtn);
+                  segBox.addView(missedBtn);
+
+                  LinearLayout midWrap = new LinearLayout(this);
+                  midWrap.setGravity(Gravity.CENTER);
+                  midWrap.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+                  midWrap.addView(segBox);
+                  topRow.addView(midWrap);
+
+                  TextView filterBtn = new TextView(this);
+                  filterBtn.setText("≡");
+                  filterBtn.setTextColor(IOS_BLUE);
+                  filterBtn.setTextSize(24);
+                  filterBtn.setOnClickListener(this::showFilterPopup);
+                  topRow.addView(filterBtn);
+                  root.addView(topRow);
+
+                  TextView hdr = new TextView(this);
+                  hdr.setText("Recents");
+                  hdr.setTextSize(32);
+                  hdr.setTextColor(Color.BLACK);
+                  hdr.setTypeface(null, Typeface.BOLD);
+                  hdr.setPadding(dp(4), dp(8), 0, dp(10));
+                  root.addView(hdr);
+
+                  ScrollView sv = new ScrollView(this);
+                  LinearLayout list = new LinearLayout(this);
+                  list.setOrientation(LinearLayout.VERTICAL);
+                  list.setPadding(0, 0, 0, dp(96));
+                  populateCallLogInto(list, callsFilter, "");
+                  sv.addView(list);
+                  root.addView(sv, new LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+                  ));
+                  return root;
+              }
+
+              private View buildFavoritesView() {
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setBackgroundColor(IOS_BG);
+                  root.setPadding(dp(16), dp(14), dp(16), dp(96));
+
+                  LinearLayout top = new LinearLayout(this);
+                  top.setOrientation(LinearLayout.HORIZONTAL);
+                  top.setGravity(Gravity.CENTER_VERTICAL);
+                  TextView hdr = new TextView(this);
+                  hdr.setText("Favorites");
+                  hdr.setTextSize(32);
+                  hdr.setTextColor(Color.BLACK);
+                  hdr.setTypeface(null, Typeface.BOLD);
+                  hdr.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+                  top.addView(hdr);
+
+                  TextView plus = new TextView(this);
+                  plus.setText("+");
+                  plus.setTextSize(30);
+                  plus.setTextColor(IOS_BLUE);
+                  plus.setOnClickListener(v -> showPickFavoriteDialog());
+                  top.addView(plus);
+                  root.addView(top);
+
+                  root.addView(buildFavoritesCarousel());
+                  return root;
+              }
+
+              private View buildVoicemailView() {
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setBackgroundColor(IOS_BG);
+                  root.setPadding(dp(16), dp(14), dp(16), dp(96));
+
+                  TextView hdr = new TextView(this);
+                  hdr.setText("Voicemail");
+                  hdr.setTextSize(32);
+                  hdr.setTextColor(Color.BLACK);
+                  hdr.setTypeface(null, Typeface.BOLD);
+                  hdr.setPadding(dp(4), dp(4), 0, dp(14));
+                  root.addView(hdr);
+
+                  ScrollView sv = new ScrollView(this);
+                  sv.addView(buildRecordingsListCard());
+                  root.addView(sv);
+                  return root;
+              }
+
+              private TextView makeSegmentBtn(String text, boolean selected) {
+                  TextView tv = new TextView(this);
+                  tv.setText(text);
+                  tv.setTextSize(13);
+                  tv.setTextColor(Color.BLACK);
+                  tv.setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
+                  tv.setGravity(Gravity.CENTER);
+                  tv.setPadding(dp(20), dp(6), dp(20), dp(6));
+                  if (selected) {
+                      GradientDrawable bg = new GradientDrawable();
+                      bg.setColor(Color.WHITE);
+                      bg.setCornerRadius(dp(7));
+                      tv.setBackground(bg);
+                  }
+                  return tv;
+              }
+
+              private TextView makeAvatarView(String name, int sizeDp, int idx) {
+                  TextView av = new TextView(this);
+                  String init = "?";
+                  if (name != null && !name.trim().isEmpty()) {
+                      String[] parts = name.trim().split("\\s+");
+                      init = parts[0].substring(0, 1).toUpperCase();
+                      if (parts.length > 1 && !parts[1].isEmpty()) {
+                          init += parts[1].substring(0, 1).toUpperCase();
+                      }
+                  }
+                  av.setText(init);
+                  av.setTextColor(Color.WHITE);
+                  av.setTextSize(sizeDp > 45 ? 20 : 14);
+                  av.setTypeface(null, Typeface.BOLD);
+                  av.setGravity(Gravity.CENTER);
+                  GradientDrawable circle = new GradientDrawable();
+                  circle.setShape(GradientDrawable.OVAL);
+                  circle.setColor(AVATAR_COLORS[Math.abs(idx) % AVATAR_COLORS.length]);
+                  av.setBackground(circle);
+                  av.setLayoutParams(new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)));
+                  return av;
+              }
+
+              private TextView makeEmptyNote(String msg) {
+                  TextView tv = new TextView(this);
+                  tv.setText(msg);
+                  tv.setTextColor(IOS_SUBTEXT);
+                  tv.setTextSize(15);
+                  tv.setGravity(Gravity.CENTER);
+                  tv.setPadding(dp(20), dp(44), dp(20), dp(44));
+                  return tv;
+              }
+
+              private void showAddContactDialog(String prefillNumber) {
+                  LinearLayout box = new LinearLayout(this);
+                  box.setOrientation(LinearLayout.VERTICAL);
+                  box.setPadding(dp(20), dp(16), dp(20), dp(8));
+
+                  EditText nameInput = new EditText(this);
+                  nameInput.setHint("First & Last Name");
+                  box.addView(nameInput);
+
+                  EditText phoneInput = new EditText(this);
+                  phoneInput.setHint("Phone Number");
+                  phoneInput.setText(prefillNumber);
+                  box.addView(phoneInput);
+
+                  new AlertDialog.Builder(this)
+                      .setTitle("New Contact")
+                      .setView(box)
+                      .setPositiveButton("Save", (d, w) -> {
+                          String name = nameInput.getText().toString().trim();
+                          String phone = phoneInput.getText().toString().trim();
+                          if (!name.isEmpty() && !phone.isEmpty()) saveContactInApp(name, phone);
+                      })
+                      .setNegativeButton("Cancel", null)
+                      .show();
+              }
+
+              private void saveContactInApp(String name, String phone) {
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_CONTACTS)
+                          != PackageManager.PERMISSION_GRANTED) {
+                      requestNeededPermissions();
+                      return;
+                  }
+                  try {
+                      ArrayList<ContentProviderOperation> ops = new ArrayList<>();
+                      ops.add(ContentProviderOperation.newInsert(ContactsContract.RawContacts.CONTENT_URI)
+                          .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, null)
+                          .withValue(ContactsContract.RawContacts.ACCOUNT_NAME, null)
+                          .build());
+                      ops.add(ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                          .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+                          .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE)
+                          .withValue(ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, name)
+                          .build());
+                      ops.add(ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                          .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+                          .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE)
+                          .withValue(ContactsContract.CommonDataKinds.Phone.NUMBER, phone)
+                          .withValue(ContactsContract.CommonDataKinds.Phone.TYPE, ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE)
+                          .build());
+                      getContentResolver().applyBatch(ContactsContract.AUTHORITY, ops);
+                      Toast.makeText(this, "Contact Saved", Toast.LENGTH_SHORT).show();
+                  } catch (Exception e) {
+                      Toast.makeText(this, "Could not save contact", Toast.LENGTH_SHORT).show();
+                  }
+              }
+
+              private void appendDigit(String d) {
+                  dialedNumber.append(d);
+                  refreshDialDisplay();
+                  if (toneGen != null) {
+                      try {
+                          int tone = ToneGenerator.TONE_DTMF_0;
+                          if (d.charAt(0) >= '0' && d.charAt(0) <= '9') tone = d.charAt(0) - '0';
+                          else if ("*".equals(d)) tone = ToneGenerator.TONE_DTMF_S;
+                          else if ("#".equals(d)) tone = ToneGenerator.TONE_DTMF_P;
+                          toneGen.startTone(tone, 110);
+                      } catch (Exception ignored) {}
+                  }
+              }
+
+              private void refreshDialDisplay() {
+                  if (numberDisplay != null) numberDisplay.setText(dialedNumber.toString());
+                  int vis = dialedNumber.length() > 0 ? View.VISIBLE : View.INVISIBLE;
+                  if (addNumberBtn != null) addNumberBtn.setVisibility(vis);
+                  if (backspaceBtn != null) backspaceBtn.setVisibility(vis);
+              }
+
+              private void makeCall(String number) {
+                  if (number == null || number.trim().isEmpty()) return;
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE)
+                          != PackageManager.PERMISSION_GRANTED) {
+                      requestNeededPermissions();
+                      return;
+                  }
+                  TelecomManager tm = (TelecomManager) getSystemService(TELECOM_SERVICE);
+                  if (tm != null) {
+                      try {
+                          Bundle extras = new Bundle();
+                          if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_PHONE_STATE)
+                                  == PackageManager.PERMISSION_GRANTED) {
+                              List<PhoneAccountHandle> accounts = tm.getCallCapablePhoneAccounts();
+                              if (accounts != null && !accounts.isEmpty()) {
+                                  int idx = Math.min(selectedSimIndex, accounts.size() - 1);
+                                  extras.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, accounts.get(idx));
+                              }
+                          }
+                          tm.placeCall(Uri.fromParts("tel", number.trim(), null), extras);
+                          return;
+                      } catch (SecurityException ignored) {}
+                  }
+                  Intent intent = new Intent(Intent.ACTION_CALL, Uri.parse("tel:" + Uri.encode(number.trim())));
+                  startActivity(intent);
+              }
+          }
+          EOF
+
+      - name: Build Debug APK
+        run: gradle assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: iPhoneDialer-APK-v6-iOS26
+          path: app/build/outputs/apk/debug/app-debug.apk
